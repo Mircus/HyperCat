@@ -11,6 +11,29 @@
 
 ---
 
+## 🌌 A new chapter: Higher Categories as Data Structures
+
+HyperCat began as a broad, exploratory Python toolkit for **computational category theory**: categories, functors, natural transformations, diagrams, operads, and higher-categorical constructions. **That original purpose remains.** Its recent work adds a more focused research question:
+
+> **Can the evidence that two computations agree become a typed, composable, independently checkable data object?**
+
+Ordinary data structures record objects and relations; categories also record composition. Higher categories invite us to retain *transformations between transformations* and, eventually, the coherence relating alternative proofs. In this sense, **coherence itself becomes computational data**.
+
+| Dimension | Mathematical structure | Possible computational reading¹ |
+| --- | --- | --- |
+| **0-cell** | Object | Type, schema, state space |
+| **1-cell** | Morphism | Computation, conversion, process |
+| **2-cell** | Morphism between parallel 1-cells | Adaptation, proof, witness of compatibility |
+| **3-cell** | Comparison of parallel 2-cells | Coherence between two proofs or transformations |
+
+¹ These are *model-dependent examples*, not universal semantics: a cell in `Cat`, a rewriting system, or the bicategory of spans has a different precise meaning.
+
+This is the research program of **[Higher Categories as Data Structures](docs/higher_categories_as_data_structures/Higher_Categories_as_Data_Structures_v0.4.pdf)** (*Higher Mathematics for the Impatient*, Mirco A. Mannucci, HoloMathics, LLC). The booklet and the repository are intended to evolve together: **the book explains the mathematics; the code tests what can actually be computed and certified.**
+
+The v0.4 achievement is concrete and deliberately bounded: a **proof-producing associator calculus for finite-set spans**, not a universal higher-category solver. It extends rather than replaces HyperCat's earlier categorical library and educational examples.
+
+---
+
 ## ✨ Features
 
 - 📦 **Core Structures**: Objects, morphisms, categories with explicitly defined composition tables and finite law validation
@@ -78,6 +101,31 @@ assert proof.verify(chain) and len(proof.pairs) == 33
 
 See [the book and scope notes](docs/higher_categories_as_data_structures/README.md)
 for the 61-page working research edition.
+
+### What the v0.4 certificate actually proves
+
+A finite span `A ← S → B` retains its *individual witness records* in `S`. A chain of spans may be composed by pullback; its different binary bracketings generate different nested witness labels, though those composites are canonically isomorphic as spans. The new `hypercat.higher.coherence` module:
+
+- generates and validates ordered binary bracketings and local associator/inverse-associator moves;
+- records a *route* of moves (the **proof history**) and an explicit map between source and target witnesses;
+- serializes a certificate as JSON and replays it against the original chain;
+- checks both its typed boundaries and the induced canonical witness correspondence; and
+- detects forged witness mappings, even when endpoint legs alone would not reveal the substitution.
+
+The familiar four-span pentagon has two distinct routes of reassociation; the verified finite-span model checks that both induce the **same canonical witness map**. The five-span demonstration has **14 bracketings** and **33 complete witness sequences**.
+
+```python
+from hypercat.higher.coherence import ReassociationCertificate, certify_reassociation, right_comb, all_bracketings
+from examples.hcds_v04.coherence_demo import example_spans
+
+spans = example_spans()
+certificate = certify_reassociation(spans, all_bracketings(5)[-1], right_comb(5))
+replayed = ReassociationCertificate.from_json(certificate.to_json())
+assert replayed.verify(spans)
+assert len(replayed.pairs) == 33
+```
+
+**Scope, not hype:** this is an exact finite-span isomorphism certificate. Its input digest checks *data consistency*, not cryptographic authorship. Distinct proof histories are recorded, but there are not yet first-class **3-cells** between those histories. Finite-sample ML compatibility checks are a separate, empirical notion; they are not proofs of naturality or model equivalence.
 
 ---
 
@@ -193,6 +241,25 @@ hypercat/
 - **`MonoidalCategory`**: Categories with tensor products
 - **`Topos`**: Categories with all finite limits and power objects
 
+## 🧭 Architecture and verification boundaries
+
+The original category-theory API remains central. The newer kernels add typed, replayable constructions where the mathematical semantics can be made precise.
+
+| Area | Shipped and testable in v0.4 | What is **not** yet claimed |
+| --- | --- | --- |
+| **Core categories** (`src/hypercat/core/`) | Explicit finite composition tables, hom-sets, category-law validation, typed paths | General automatic completion of partial category data |
+| **Strict 2-category fragment** (`higher/twocategory.py`) | Registered 2-cells and checked horizontal/vertical boundaries | Arbitrary 2-cell proof search |
+| **Finite-span bicategory** (`higher/bicategory.py`) | Witness-preserving pullbacks, span maps, associators, unitors, pentagon/triangle checks | A generic bicategory implementation |
+| **Coherence** (`higher/coherence.py`) | Binary bracketings, associator routes, canonical span maps, JSON proof replay | A unit-move proof language, native 3-cells, or general weak higher-category coherence |
+| **Diagrams** (`diagram/`) | Finite path-composite equalities and re-verifiable certificates | Producing arbitrary 2-cells between different 1-cells |
+| **Simplicial tools** (`higher/finite/`) | Truncated simplicial identities and the finite strict-category nerve through dimension 3 | General quasi-category recognition or full higher nerves |
+| **ML experiments** (`ml/`) | Sample-scoped numerical commutation checks | Proofs of categorical naturality or neural-model equivalence |
+| **Other legacy modules** | Functors, natural transformations, monoidal/enriched and algebraic experiments | Uniform maturity or mathematical completeness for every named construction |
+
+See **[verified implementation scope](docs/HYPERCAT_STATUS.md)** and **[the v0.4 book-to-code guide](docs/higher_categories_as_data_structures/README.md)** for definitions, limitations, and runnable experiments. The full research edition is included directly in the repository: **[Higher Categories as Data Structures, v0.4 (PDF)](docs/higher_categories_as_data_structures/Higher_Categories_as_Data_Structures_v0.4.pdf)**.
+
+A useful distinction is between the Python package version (`hypercat 0.1.0` in the current package metadata) and the **HCDS v0.4 research milestone**. The latter names the verified coherence work and the accompanying booklet; it is not a new PyPI release number.
+
 ---
 
 ## 🧪 Testing
@@ -202,6 +269,14 @@ Run the test suite:
 ```bash
 pytest
 ```
+
+## 🧬 From mathematical certificates to Hyper-Transformers
+
+One possible downstream application is **proof-aware model transformation**. When models undergo pruning, quantization, adapter insertion, or changes of representation, different transformation paths may be compared. Some comparisons are *exact*; others are only *approximately compatible under a specified metric, dataset, and tolerance*. The evidence must say which claim is being made.
+
+The **Hyper-Transformer** direction explores architecture-level transformations and evidence-bearing comparisons, but **v0.4 does not certify neural-network equivalence**. Its finite-span results are a rigorous mathematical laboratory for the more general idea. HyperCat focuses on mathematical structures, transformations, and certificates; agent or pipeline orchestration belongs outside this repository (notably in the separate LambdaCat program).
+
+The next mathematical frontier is a **typed pasting language** with unit moves and interchange, followed by explicit **3-cell objects** that relate different proof histories, and more compact symbolic certificates. These are **research goals**, not already shipped features.
 
 ---
 
