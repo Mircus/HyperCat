@@ -39,6 +39,6 @@ include-package-data = true
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["src/tests"]
+testpaths = ["src/tests", "tests"]
 python_files = ["test_*.py", "*_test.py", "test*.py"]
 python_functions = ["test_*"]

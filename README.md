@@ -13,10 +13,10 @@
 
 ## ✨ Features
 
-- 📦 **Core Structures**: Objects, morphisms, categories with full composition laws
+- 📦 **Core Structures**: Objects, morphisms, categories with explicitly defined composition tables and finite law validation
 - 🔄 **Functors**: Map between categories while preserving structure
 - 🌀 **Natural Transformations**: Morphisms between functors with naturality checking
-- 2️⃣ **Higher Categories**: 2-categories, ∞-categories, simplicial sets
+- 2️⃣ **Higher Categories**: a checked strict 2-category presentation, a concrete finite-span bicategory, and finite/truncated simplicial constructions (other broad wrappers are experimental)
 - 🧮 **Advanced Constructions**: Monoidal, braided, enriched categories, and toposes
 - 🔧 **Algebraic Structures**: Operads and algebras
 - 📊 **Diagram Tools**: Automated commutativity checking
@@ -52,6 +52,33 @@ pip install -e .
 - Python 3.8 or higher
 - Dependencies: `networkx`, `matplotlib`, `jupyter`, `pytest`
 
+
+### Verified finite-span coherence (HCDS v0.4)
+
+A typed, replayable kernel for associativity **in the bicategory of finite spans**,
+not arbitrary bicategories. It preserves concrete join witnesses under
+rebracketing, emits JSON proof objects, and rejects a forged witness map even
+if its endpoint legs still commute.
+
+```bash
+python -m examples.hcds_v04.coherence_demo --output proof.json
+python -m pytest -q tests/test_coherence_v04.py
+```
+
+Python:
+
+```python
+from hypercat.higher.coherence import certify_reassociation, right_comb, all_bracketings
+from examples.hcds_v04.coherence_demo import example_spans
+
+chain = example_spans()
+proof = certify_reassociation(chain, all_bracketings(5)[-1], right_comb(5))
+assert proof.verify(chain) and len(proof.pairs) == 33
+```
+
+See [the book and scope notes](docs/higher_categories_as_data_structures/README.md)
+for the 61-page working research edition.
+
 ---
 
 ## 📚 Quick Start
@@ -78,7 +105,10 @@ cat.add_morphism(f)
 # Compose morphisms
 g = Morphism("g", B, A)
 cat.add_morphism(g)
-h = cat.compose(f, g)  # h: A → A
+h = Morphism("g_after_f", A, A)
+cat.add_morphism(h)
+cat.set_composition(f, g, h)  # explicit table entry: g after f
+assert cat.compose(f, g) == h
 
 print(f"Composed morphism: {h}")
 ```
@@ -141,7 +171,7 @@ Start with our interactive Jupyter notebooks in the `examples/` directory:
 - **[00_quickstart.ipynb](examples/00_quickstart.ipynb)**: Complete introduction to HyperCat
 - **[HyperCatDemo.ipynb](examples/HyperCatDemo.ipynb)**: Advanced features demonstration
 - **[hypercat_algebraic_topology_demo.ipynb](examples/hypercat_algebraic_topology_demo.ipynb)**: Algebraic topology applications
-- **[hypercats.ipynb](examples/hypercats.ipynb)**: Working with higher categories
+- **[HCDS v0.4](docs/higher_categories_as_data_structures/README.md)**: Proof-producing coherence certificates, book, and tests
 
 ### Module Structure
 
@@ -159,7 +189,7 @@ hypercat/
 - **`Category`**: The fundamental structure with objects and morphisms
 - **`Functor`**: Structure-preserving mappings between categories
 - **`NaturalTransformation`**: Morphisms between functors
-- **`TwoCategory`**: Categories with 2-cells (morphisms between morphisms)
+- **`TwoCategory`**: Registered 2-cells and checked composition boundaries (finite table, not a general 2-category solver)
 - **`MonoidalCategory`**: Categories with tensor products
 - **`Topos`**: Categories with all finite limits and power objects
 

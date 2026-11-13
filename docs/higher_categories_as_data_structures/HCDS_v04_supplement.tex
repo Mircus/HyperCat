@@ -1,0 +1,865 @@
+\documentclass[11pt,oneside]{article}
+\usepackage[margin=28mm,headheight=14pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,amsthm,mathtools,booktabs,array,enumitem}
+\usepackage{xcolor,hyperref,tikz,fancyhdr,graphicx,listings,tikz-cd}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{ink}{HTML}{182840}
+\definecolor{teal}{HTML}{168FA3}
+\definecolor{pale}{HTML}{EDF6F7}
+\definecolor{graynote}{HTML}{5A6674}
+\hypersetup{colorlinks=true,linkcolor=ink,urlcolor=teal}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{\small\color{graynote} HIGHER CATEGORIES AS DATA STRUCTURES}\fancyhead[R]{\small\color{graynote} v0.4 RESEARCH SUPPLEMENT}\fancyfoot[C]{\thepage}
+\setcounter{secnumdepth}{2}\setcounter{tocdepth}{2}
+\newtheorem{proposition}{Proposition}[section]
+\newtheorem{lemma}[proposition]{Lemma}
+\newtheorem{definition}[proposition]{Definition}
+\newtheorem{remark}[proposition]{Remark}
+\newtheorem{exercise}{Exercise}[section]
+\newcommand{\Cat}{\mathbf{Cat}}
+\newcommand{\Gpd}{\mathbf{Gpd}}
+\newcommand{\Set}{\mathbf{Set}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\Hom}{\mathrm{Hom}}
+\newcommand{\hpb}{\mathbin{\times^{h}}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\note}[1]{\par\medskip\noindent\fcolorbox{teal}{pale}{\parbox{0.92\linewidth}{\textbf{Structural point.} #1}}\par\medskip}
+\lstset{basicstyle=\small\ttfamily,breaklines=true,frame=single,framerule=.25pt,columns=fullflexible,showstringspaces=false}
+\begin{document}
+\pagecolor{ink}
+\thispagestyle{empty}
+\vspace*{27mm}
+{\sffamily\bfseries\color{teal}\large HIGHER MATH FOR THE IMPATIENT}\par
+\vspace{18mm}
+{\sffamily\bfseries\color{white}\fontsize{28}{34}\selectfont HIGHER CATEGORIES\\AS DATA STRUCTURES}\par
+\vspace{7mm}
+{\sffamily\color{white}\Large When transformations become computation}\par
+\vspace{11mm}
+{\sffamily\bfseries\color{teal}\large VERSION 0.4: COHERENCE CERTIFICATES}\par
+\vspace{15mm}
+\begin{tikzpicture}[line width=.65pt,teal]
+\foreach \i in {0,...,10} {\draw[opacity=.5] (0,\i*.16) .. controls (4,\i*.11+.2) and (6,1.7-\i*.035) .. (8,1.65);}
+\fill[teal] (0,0) circle(2pt); \fill[teal] (8,1.65) circle(2pt);
+\end{tikzpicture}
+\vfill
+{\color{white}\sffamily Mirco A. Mannucci\\HoloMathics, LLC\\November 2026}\par\medskip
+{\color{teal}\small PRESERVING THE OCTOBER 2026 WORKING EDITION 0.1}\par
+\clearpage
+\nopagecolor
+\thispagestyle{plain}
+\begin{center}{\Large\bfseries The wager, sharpened}\end{center}
+The original 41-page working edition develops strict 2-categories, weak composition by spans, proof-relevant rewriting, operadic syntax, and simplicial coherence. This supplement \emph{preserves} that text and addresses the next question: when a mathematical model is represented as ordinary data, precisely which witnesses does it forget?
+
+The answer can be demonstrated rather than advertised. We compute a strict pullback and a homotopy pullback of groupoids; they have different numbers of connected components. We then design compact, typed certificates that let a program keep track of the distinctions. The accompanying code follows the four programs named in the original booklet --- \code{horizontal.py}, \code{spans.py}, \code{rewrites.py}, and \code{trees.py} --- and adds two constrained experiments: \code{homotopy\_pullback.py} and \code{nerve.py}.
+
+\note{A proof is not a picture of a commuting diagram; it is checkable evidence under explicitly stated composition and equality rules. Conversely, matching outputs, measured performance, or a small numerical error do not automatically constitute a categorical proof.}
+
+\noindent\textbf{Scope and provenance.} The accompanying implementation was compared directly with the user-supplied \href{https://github.com/Mircus/HyperCat}{Mircus/HyperCat} source archive, \code{HyperCat-main.zip}, on 9 November 2026, followed by the locally tested v0.4 extension of that code. We preserve its module architecture and add a checked finite-span bicategory, finite nerve and 2-skeleton, stricter 2-cell boundaries, and an exact path-equality certificate. These are \emph{bounded implementations}, not a generic weak $\infty$-category engine. The separate six-script laboratory remains an independent oracle. The updated checkout has been tested locally; no claim about a later live GitHub commit is made.
+
+\tableofcontents
+\clearpage
+
+\section{The information-loss question}
+A graph remembers vertices and arrows, a category adds typed composition, and a 2-category also holds arrows between parallel arrows. But the phrase ``more data'' is not precise enough. A good computational question is: given a forgetful map of representations, can one exhibit two inequivalent witnesses that it identifies?
+
+\subsection{Values, witnesses, witnesses between witnesses}
+Suppose a computation produces an output $y$ from $x$. A value-only representation stores $(x,y)$. A relation stores $R(x,y)$. A witness-aware representation may store
+\[
+  W(x,y)=\{\,w\mid w \text{ certifies }x\rightsquigarrow y\,\}.
+\]
+Replacing $W(x,y)$ by the Boolean statement ``$W(x,y)$ is nonempty'' is a truncation: it discards cardinality, provenance, and potentially symmetry. A higher structure asks whether two $w,w'\in W(x,y)$ are related by a \emph{specified} transformation $\alpha:w\Rightarrow w'$, and, eventually, whether there is evidence connecting such $\alpha$'s.
+
+For ordinary finite database joins, these witnesses are records of the fiber product. For groupoids, they can be \emph{isomorphisms}. That difference leads to an exact example.
+
+\subsection{A single point can have many ways of agreeing with itself}
+Let $G$ be a finite group and $BG$ its one-object groupoid: the unique object is $\bullet$, and $\operatorname{Aut}_{BG}(\bullet)=G$. Let $\mathbf{1}$ denote the terminal groupoid. There are two functors
+\[
+     \mathbf{1}\xrightarrow{u}BG\xleftarrow{u}\mathbf{1},
+\]
+both selecting the unique object of $BG$ and sending the identity to $e\in G$.
+
+Their \emph{strict} pullback in $\Gpd$ is the terminal groupoid $\mathbf{1}$: it demands literal agreement and contains one object and its identity arrow. Their \emph{homotopy} pullback, modeled by the iso-comma groupoid, has objects
+\[
+ (\star,g,\star)\qquad(g\in G),
+\]
+where $g:u(\star)\xrightarrow{\sim}u(\star)$ is the chosen comparison isomorphism. An arrow $(\star,g,\star)\to(\star,h,\star)$ would be a pair of arrows in the two terminal groupoids satisfying the evident compatibility square. Only identities exist in those domains, so such an arrow exists precisely when $g=h$.
+
+\begin{proposition}[An exact witness-loss calculation]
+For a finite group $G$, the strict pullback of $\mathbf{1}\to BG\leftarrow\mathbf{1}$ is $\mathbf{1}$, whereas its iso-comma homotopy pullback is equivalent to the discrete groupoid on the underlying set of $G$. Therefore
+\[
+\left|\pi_0(\mathbf{1}\times_{BG}\mathbf{1})\right|=1,
+\qquad
+\left|\pi_0(\mathbf{1}\hpb_{BG}\mathbf{1})\right|=|G|.
+\]
+\end{proposition}
+\begin{proof}
+The strict fiber-product objects are pairs of objects with identical image in $BG$, hence there is one. Their automorphism sets are strict pairs of identity arrows, hence trivial. In the iso-comma groupoid the chosen comparison isomorphism is an arbitrary $g\in G$. Since both source groupoids are terminal, its morphism compatibility condition reduces to $g=h$; thus every $g$ gives an isolated component. This establishes both equivalences and the formula.
+\end{proof}
+
+For $G=\mathbb{Z}/2$, the strict result has one connected component and the homotopy result has two. These are not approximate counts; they follow from the universal construction. The supplement's \code{homotopy\_pullback.py} verifies the finite count for cyclic groups.
+
+\note{This proposition is about the 2-categorical/homotopical pullback of \emph{groupoids}, not about every ordinary set-valued database query. It cannot be transferred to an arbitrary ML workflow without giving the workflow a precise groupoid semantics.}
+
+\section{Reconciliation with the October booklet}
+The original manuscript's intellectual structure is already sound. This edition retains it while sharpening the claim each experiment can actually support.
+
+\begin{center}\small
+\begin{tabular}{p{.17\linewidth}p{.30\linewidth}p{.43\linewidth}}
+\toprule
+Original program & Mathematical fragment & Contract in the v0.4 companion\\\midrule
+\code{horizontal.py} & Natural transformations in $\Cat$ on a one-object additive category & Typed vertical and horizontal composition; numerical components; interchange and units\\
+\code{spans.py} & Bicategory of spans of finite sets & Witness-preserving equijoin; canonical associator; four-span pentagon\\
+\code{rewrites.py} & Free directed rewriting and critical peaks & Rule names and positions in traces; declared rather than assumed 3-cells\\
+\code{trees.py} & Nonsymmetric operadic tree substitution & Explicit grafting; distinct variable names; substitution associativity under a freshness condition\\\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{A small but strict computation of interchange}
+As in the original Chapter 2, consider $B(\mathbb{N},+)$, the category with one object and the additive monoid as arrows. For every $k\in\mathbb N$ there is an endofunctor $F_k(n)=kn$. By naturality, a natural transformation $F_k\Rightarrow F_l$ with component $a\in\mathbb N$ must satisfy
+\[
+ a+kn=ln+a\quad\text{for all }n\in\mathbb N.
+\]
+Commutativity and cancellation force $k=l$. Thus all 2-cells in this fragment are endotransformations of an $F_k$. If $\alpha_a:F_k\Rightarrow F_k$ and $\beta_b:F_m\Rightarrow F_m$, then
+\[
+ \beta_b\ast\alpha_a:\ F_{mk}\Rightarrow F_{mk},
+ \qquad \beta_b\ast\alpha_a=b+ma.
+\]
+Vertical composition is addition of components. Consequently the interchange equation is the elementary but \emph{typed} identity
+\[
+ (b+b')+m(a+a')=(b+ma)+(b'+ma').
+\]
+This holds because the particular target monoid is commutative. The implementation checks that both sides inhabit $F_{mk}\Rightarrow F_{mk}$ and rejects vertical composites with different $k$.
+
+\subsection{Why a span is not a relation with fancy notation}
+Let $A\xleftarrow{p}S\xrightarrow{q}B$ and $B\xleftarrow{r}T\xrightarrow{s}C$ be finite spans. Their composite apex is
+\[
+ S\times_B T=\{(x,y)\in S\times T:q(x)=r(y)\}.
+\]
+The original person--team and team--task example has five join witnesses. Two source records carrying identical displayed columns can still be \emph{different} elements of $S$; a relation that deduplicates the projected $(A,C)$ columns erases them. The companion uses explicit unique record identifiers, not a Python set of projected pairs.
+
+\begin{proposition}[Canonical span reassociation]
+For composable spans $S,T,U$ of sets, the map
+\[
+ \alpha_{S,T,U}:((s,t),u)\longmapsto (s,(t,u))
+\]
+is an isomorphism between the two composite spans, respecting their legs to the outer boundaries.
+\end{proposition}
+\begin{proof}
+Both sides consist of triples satisfying $q_S(s)=p_T(t)$ and $q_T(t)=p_U(u)$; the parenthesization does not alter either condition. The inverse changes parentheses in the opposite direction. Both projection legs depend only on $s$ and $u$, so the map commutes with both legs.
+\end{proof}
+
+For four composable spans, the two canonical routes from $(((s,t),u),v)$ to $(s,(t,(u,v)))$ agree: the short route applies the associator twice; the long route first rotates the left subtree, then the root, then the right subtree. This is a finite instance of the pentagon; it is tested on witness trees, not inferred from identical string displays.
+
+\section{The boundary discipline for certificates}
+A certificate for a purported commuting diagram should be a \emph{typed term}. Mere storage of an English explanation, a path hash, or an output tensor difference is not sufficient.
+
+\subsection{One small proof-term language}
+Fix a strict 2-category $\mathcal C$. A candidate grammar is
+\[
+ P ::= \operatorname{gen}(r)\mid \id_2(f)\mid\operatorname{vert}(P,Q)
+       \mid\operatorname{horiz}(P,Q).
+\]
+Every term must be assigned a boundary $\partial P=(f,g)$ of parallel 1-cells $f,g:A\to B$. Generators are admitted only with a declared signature; $\id_2(f)$ has boundary $(f,f)$. For vertical composition we require
+\[
+ \frac{P:f\Rightarrow g\qquad Q:g\Rightarrow h}
+      {\operatorname{vert}(P,Q):f\Rightarrow h}.
+\]
+For horizontal composition, if $P:f\Rightarrow g$ in $\mathcal C(A,B)$ and $Q:u\Rightarrow v$ in $\mathcal C(B,C)$, then
+\[
+ \operatorname{horiz}(Q,P):u\circ f\Rightarrow v\circ g.
+\]
+This typing judgment is a necessary condition for a checker to return success. To be sound, the checker also needs to verify the relations under which the presented 2-cell terms are identified, including identities, associativity of vertical/horizontal composition, and interchange. In a bicategory these relations also involve explicit associators and unitors, with pentagon and triangle constraints.
+
+\begin{definition}[A bounded proof certificate]
+A bounded proof certificate consists of (i) a finite typed signature of objects, 1-cells, and generating 2-cells; (ii) a well-typed proof term; (iii) the two parallel boundary composites it witnesses; and (iv) a declared set of sound inference rules against which the term is checked.
+\end{definition}
+
+This definition is purposefully modest. It does not claim to solve the word problem for arbitrary weak $\infty$-categories, nor to provide generic decidable coherence. It makes an individual certificate \emph{auditable} in a chosen finite theory.
+
+\subsection{JSON as storage, not semantics}
+A certificate may be serialized as JSON without turning JSON validation into a mathematical theorem. A possible envelope is:
+\begin{lstlisting}
+{
+  "theory": "strict-2-category/finite-fixture-v1",
+  "boundary": {"source": ["g", "f"],
+               "target": ["k", "h"]},
+  "term": {"op": "vertical", "parts": ["alpha", "beta"]},
+  "checker": "verified-boundary-and-relations",
+  "status": "pending-semantic-validation"
+}
+\end{lstlisting}
+The strings here are only labels. The surrounding kernel must resolve them to typed cells and establish the stated judgment. \code{status} cannot be set to ``verified'' by the caller merely because the fields are present.
+
+\note{The difference between proof-term \emph{syntax} and validated \emph{semantics} is the same difference between a document claiming a theorem and a derivation that the checker actually accepts.}
+
+\subsection{When a certificate is approximate}
+HyperCat's public ActionList proposes $\eps$-commutation checks for model transformations, such as quantization and pruning. A number $\eps$ is not an invertible 2-cell. A defensible experimental certificate should state at least a metric $d$, a tested collection $\mathcal D$, the exact evaluation protocol, and a bound
+\[
+  \max_{x\in\mathcal D} d\bigl((Q\circ P)(M)(x),
+                 (P\circ Q)(M)(x)\bigr)\le\eps.
+\]
+This is an empirical finite-domain bound unless a separate proof justifies universal quantification. One may attach such a measurement to a designated 2-cell in a richer metric-enriched model, but the categorical model and its composition law must be supplied explicitly.
+
+\section{Rewriting: equality of outcomes is not equality of proofs}
+Consider the rule $\rho:aa\Rightarrow a$ on words over the alphabet $\{a\}$. The word $aaa$ admits reductions at positions $0$ and $1$:
+\[
+ aaa \xRightarrow{\rho@0} aa\xRightarrow{\rho@0} a,
+ \qquad
+ aaa \xRightarrow{\rho@1} aa\xRightarrow{\rho@0} a.
+\]
+They have the same endpoints but they are different derivation traces: the first rules act at different occurrences. In a free 2-dimensional rewriting presentation, we do not identify them automatically. If our \emph{chosen} higher presentation includes a generator
+\[
+ \Gamma:(\rho@0;\rho@0)\Rrightarrow(\rho@1;\rho@0),
+\]
+then this is a 3-cell witnessing a declared coherence. Its existence does not follow solely from the equality of the final word $a$.
+
+The distinction becomes sharper for a terminating but nonconfluent system with $\sigma:ab\Rightarrow a$ and $\tau:ba\Rightarrow b$. From $aba$ we can reach the distinct normal forms $aa$ and $a$. A program that labels every fork ``coherent'' just because it detects a common source is unsound.
+
+\begin{proposition}[Critical peak of idempotence]
+The rewrite system with its sole rule $aa\Rightarrow a$ is terminating and confluent on finite words over $\{a\}$. Nevertheless, it has distinct formal reduction histories from $aaa$ to $a$.
+\end{proposition}
+\begin{proof}
+Every reduction shortens the word by one, so there are no infinite reductions. All nonempty words are $a^n$, and reducing any adjacent pair yields $a^{n-1}$. Hence every nonempty word reduces to the same normal form $a$; confluence follows directly. The two position-labelled first steps from $aaa$ are distinct derivations even though both reach $aa$ and then $a$.
+\end{proof}
+
+The point for program transformations is immediate: if a system retains only normalized targets, it can lose audit information about the rewrite strategy. If it retains traces but wishes to quotient them, it should specify which higher cells justify the quotient.
+
+\section{The nerve as a compact coherence laboratory}
+For a small category $\mathcal C$, its nerve $N\mathcal C$ has $n$-simplices functors $[n]\to\mathcal C$. Such a simplex is a chain of $n$ composable arrows together with all composites required by the functor. In the thin category $[r]=\{0<1<\cdots<r\}$, an $n$-simplex is simply a weakly increasing $(n+1)$-tuple
+\[
+   (x_0\le x_1\le\cdots\le x_n), \qquad 0\le x_i\le r.
+\]
+The face operation $d_i$ deletes the $i$th entry; the degeneracy $s_j$ repeats it. In particular
+\[
+ d_i d_j=d_{j-1}d_i\quad (i<j),
+ \qquad d_j s_j=\id=d_{j+1}s_j.
+\]
+These equations can be checked exhaustively on finite truncations. The companion's \code{nerve.py} verifies face and degeneracy identities for $N[3]$ through dimension three, plus face identities in dimension four.
+
+\begin{proposition}[Unique binary composition in an ordinary nerve]
+In the nerve of any ordinary category, an inner 2-horn corresponding to composable arrows $x\xrightarrow{f}y\xrightarrow{g}z$ has a unique 2-simplex filler.
+\end{proposition}
+\begin{proof}
+A functor $[2]\to\mathcal C$ is specified by its objects and the images of $0\to1$ and $1\to2$; functoriality forces the image of $0\to2$ to be $g\circ f$. Thus the simplex is uniquely determined.
+\end{proof}
+
+For a quasi-category, inner horns must \emph{admit} fillers, not necessarily unique ones. This mathematical difference matters computationally: selecting a single composite without preserving its contractible space of choices (when available) can amount to unjustified strictification. The finite nerve example is only a baseline; a finite low-dimensional test does not certify the complete quasi-category axioms.
+
+\section{The actual HyperCat source: reconciliation rather than duplication}
+\subsection{What was found in the repository}
+The supplied codebase already defined \code{Category}, \code{TwoCategory}, a finite computad presentation, a truncated simplicial-set container, simple model transformations, and two distinct commutativity-checker modules. But some names exceeded their executable contracts: category composition could be unspecified, a 2-cell composition could be registered with a wrong resulting boundary, the finite simplicial container lacked an identity validator, and the ML ``NaturalTransformation'' checked only a finite set of numerical distances. These are not minor stylistic objections: each can lead to a false assertion of coherence.
+
+The revised code retains backward-compatible entry points while making the relevant promises more precise. Its tests include the five original repository tests, the sixteen independent laboratory tests, and twenty-one new integration/regression tests, for a total of \textbf{58 passing tests} at this checkout. No source revision was available as a Git commit hash: the input was a source archive. The exact file contents and the resulting patch are supplied alongside the book.
+
+\subsection{Typed finite composition is not arbitrary completion}
+HyperCat's \code{Category.compose(f,g)} means $g\circ f$. An unregistered composite in the finite multiplication table returns \code{None}; the library does not invent a fresh arrow and thereby pretend to construct a category. Its new \code{validate\_axioms()} demands all composable pairs have defined results and verifies identities and strict associativity. This is appropriate for small, explicitly specified \emph{finite} categories, but should not be confused with a symbolic free-category completion.
+\begin{lstlisting}[language=Python]
+from hypercat import Category, Object, Morphism
+A, B, C = Object('A'), Object('B'), Object('C')
+K = Category('triangle')
+f = Morphism('f', A, B); g = Morphism('g', B, C)
+h = Morphism('h', A, C)
+for arrow in (f, g, h): K.add_morphism(arrow)
+K.set_composition(f, g, h)  # g after f
+assert K.validate_axioms()
+assert K.compose_path([f, g]) == h
+\end{lstlisting}
+A deterministic path digest is a convenient index, \emph{not} a witness of equality. Two differently named paths may compose to the same arrow; their digests still differ.
+
+\subsection{Two different kinds of certificate}
+The revised \code{hypercat.diagram.enhanced\_diagram\_checker} now exposes \code{check(Path,Path)} returning a Boolean and a replayable \code{ExactPathCertificate} when the two paths are literally equal by the category's specified multiplication table. The certificate stores both typed paths, their common composite, and the category revision. Both emission and verification additionally require the category's finite composition table to satisfy all category laws; incomplete tables fail closed. Deserialization and independent verification recompute the equality:
+\begin{lstlisting}[language=Python]
+from hypercat.diagram.enhanced_diagram_checker import (
+    CommutativityChecker, Path)
+from hypercat.diagram.certificates import ExactPathCertificate
+ok, cert = CommutativityChecker(K).check(Path([f,g]),Path([h]))
+assert ok and cert.verify(K)
+assert ExactPathCertificate.from_json(cert.to_json()).verify(K)
+\end{lstlisting}
+The revision invalidates certificates when the category is extended using the public mutators. This is an \emph{exact path-equality certificate} in an ordinary finite category; it does not prove an independent 2-cell exists between unequal arrows.
+
+A different certificate is a map of finite spans, \(\alpha:S\Rightarrow T\), in the bicategory \(\mathbf{Span}(\mathbf{FinSet})\). It is a function on apex witnesses preserving both legs. Its inverse is available exactly when the function is bijective. The new \code{higher/bicategory.py} computes composition as a fiber product, explicit associators, unitors, horizontal and vertical maps, a nontrivial pentagon check, and the triangle check. Here there really are witness-preserving 2-cells, and the difference between
+\[
+ ((s,t),u)\quad\text{and}\quad(s,(t,u))
+\]
+is represented by an invertible map rather than an assumed raw equality.
+
+\subsection{A finite nerve with total face and degeneracy maps}
+The source repository's \code{FiniteTruncatedSSet} stored maps without verifying they were total or obeyed the simplicial identities. The new \code{validate()} checks the face--face, degeneracy--degeneracy, and face--degeneracy equations in every available dimension. It rejects a missing degeneracy or a misindexed face. The construction \code{nerve\_of\_category(K, max\_dim=3)} builds the actual truncated nerve of a \emph{validated} finite strict category, including all identity degeneracies, rather than creating a collection of unnamed simplices.
+\begin{lstlisting}[language=Python]
+from hypercat.higher.finite.nerve import nerve_of_category
+S = nerve_of_category(K, max_dim=3)
+assert S.validate()
+\end{lstlisting}
+The source's \code{finite/duskin.py} had referenced a nonexistent \code{B.category} field and supplied incomplete faces. It now constructs a validated \emph{lax two-dimensional nerve skeleton} for a finite strict 2-category. It is not a full Duskin nerve, which would require higher-dimensional coherence. Neither implementation is a general inner-horn filler solver.
+
+\subsection{Why the ML naming correction matters}
+In \code{ml/transcat.py}, the old \code{NaturalTransformation} measured an $\eps$-bound between two composed model operations on a small test sample. It supplied no naturality components and no naturality squares. Calling it a mathematical natural transformation would be incorrect. The new name, \code{EmpiricalCommutationCheck}, comes with a structured \code{EmpiricalCertificate} recording the sample size, a reproducibility digest, the metric name, $\eps$, and the worst observed error. The old class name remains as a compatibility alias, explicitly documented as such.
+\[
+ \max_{x\in\mathcal D}d(FG(x),GF(x))\le\eps
+ \quad\text{is \emph{not}}\quad
+ \forall x\; FG(x)\cong GF(x).
+\]
+It certifies only the tested finite batch. A hash of that batch and a metric name help an audit, but cannot supply a formal proof or a full evaluation protocol.
+
+\subsection{Integration boundaries and unresolved work}
+\begin{center}\small
+\begin{tabular}{p{.23\linewidth}p{.39\linewidth}p{.27\linewidth}}
+\toprule
+Booklet topic & Verified code boundary & Honest status\\\midrule
+Strict finite composition & \code{core/core.py}: composition, laws, path digest & Tested finite tables\\
+Two-cell registration & \code{higher/twocategory.py}: typed boundaries & Finite, explicit tables\\
+Spans and coherence & \code{higher/bicategory.py}: apex maps and pentagon/triangle & Concrete bicategory fragment\\
+Equality certificates & \code{diagram/certificates.py}; enhanced checker & Exact equality only\\
+Rewriting and operads & \code{finite/ncat.py}, \code{algebraic/operad.py}; independent lab & Presentation/lab only\\
+Finite simplicial structures & \code{finite/nerve.py}, \code{finite/nsset.py}, \code{finite/duskin.py} & Truncation through 3 (2 for lax nerve)\\
+Model transformation bounds & \code{ml/transcat.py}: empirical certificate & Finite-sample only\\\bottomrule
+\end{tabular}
+\end{center}
+
+The next phase should formalize a generic bicategory interface and a proof-term language for interchange and naturality, without imposing general weak coherence by assertion. The experimental \code{InfinityCategory} adapter, \code{SimplicialSet} placeholder, and basic operad class must \emph{not} be advertised as mature higher-category solvers. The ActionList correctly keeps pipeline orchestration outside HyperCat, and that separation is retained.
+
+\section{Research opportunity: a hierarchy of truncation budgets}
+The preceding examples invite a research program more concrete than the slogan that higher categories ``store more information.'' Consider a tower of representations
+\[
+ X\longrightarrow\tau_{\le n}X\longrightarrow\tau_{\le n-1}X\longrightarrow\cdots\longrightarrow\tau_{\le0}X.
+\]
+For an $\infty$-groupoid $X$ this is its Postnikov truncation tower; for a general higher-categorical data structure one must specify which truncation functor is intended. A computational system may choose to retain only low-dimensional cells, but should ask whether an invariant relevant to its task survives that choice.
+
+Three candidate invariants suggest testable research rather than premature claims:
+\begin{enumerate}[leftmargin=1.3em,itemsep=.35em]
+\item \textbf{Witness multiplicity:} can the representation distinguish multiple justifications for a composite, even when their endpoints agree?
+\item \textbf{Coherence transport:} do declared higher witnesses remain valid under composition, schema migration, and compatible rewrites?
+\item \textbf{Audit reconstruction:} given a truncated record and external provenance, can one reconstruct the proof history uniquely or only up to a specified equivalence?
+\end{enumerate}
+A useful outcome would be an invariant-sensitive storage design: keep precisely those higher cells needed to preserve a selected family of questions. The groupoid calculation is a first controlled experiment. Whether such designs improve any practical AI system remains empirical and open.
+
+\section{A proof-producing coherence kernel for spans}
+\label{sec:coherence}
+The natural continuation of this research programme is no longer another example
+of the pentagon. We want an \emph{executable, inspectable and independently
+replayable} record of why distinct compositions agree. For finite spans this can
+be done without claiming to solve coherence in arbitrary bicategories.
+The necessary advance is modest but conceptual: the output of the algorithm is
+not simply \texttt{True}. It is a typed 2-cell, together with the finite sequence
+of local associators from which that 2-cell was constructed.
+
+\subsection{The place where strict composition loses a tree}
+Let
+\[
+X_0\xleftarrow{\ell_1}S_1\xrightarrow{r_1}X_1,
+\quad X_1\xleftarrow{\ell_2}S_2\xrightarrow{r_2}X_2,
+\quad\ldots,\quad
+X_{n-1}\xleftarrow{\ell_n}S_n\xrightarrow{r_n}X_n
+\]
+be composable spans of finite sets. The composite apex of $S_2\circ S_1$
+contains \emph{pairs} $(s_1,s_2)$ satisfying $r_1(s_1)=\ell_2(s_2)$.
+If we compose three spans, the two apexes
+\[
+ (S_1\times_{X_1}S_2)\times_{X_2}S_3,
+ \qquad
+ S_1\times_{X_1}(S_2\times_{X_2}S_3)
+\]
+contain differently nested pairs. They need not be literally equal as concrete
+records, but their flattenings into three atomic witnesses are canonically
+bijective. That bijection is precisely the component of the associator in the
+bicategory $\operatorname{Span}(\Set_{\mathrm{fin}})$.
+
+For a whole chain, write its set of \emph{compatible atomic witness strings} as
+\begin{equation}\label{eq:witness-strings}
+\mathcal{W}(S_1,\ldots,S_n)
+=\{(s_1,\ldots,s_n)\in\prod_{i=1}^n S_i:
+ r_i(s_i)=\ell_{i+1}(s_{i+1})\text{ for }1\le i<n\}.
+\end{equation}
+The set on the right is independent of parentheses. But a programmer who
+represents composites using nested tuples still has to \emph{transport} the
+actual records from one representation to another. Declaring the tuples equal
+would hide that operation; carrying the transport makes it auditable.
+
+\subsection{From binary trees to the associahedron}
+A binary bracketing of $n$ atoms is a full ordered binary tree whose leaves are
+$0,1,\dots,n-1$. For $n=4$ there are five shapes:
+\[
+\begin{gathered}
+ (((01)2)3),\qquad ((0(12))3),\qquad ((01)(23)),\\
+ (0((12)3)),\qquad (0(1(23))).
+\end{gathered}
+\]
+Their graph of local reassociations is the pentagonal 1-skeleton of the
+associahedron. For $n$ atoms the number of bracketings is the Catalan number
+$C_{n-1}=\frac{1}{n}\binom{2n-2}{n-1}$, so already six atoms
+produce $42$ distinct parenthesizations. The local rule
+\begin{equation}\label{eq:rotation}
+ ((AB)C)\;\xRightarrow{\,\alpha\,}\;(A(BC))
+\end{equation}
+is a \emph{typed rotation}. The subexpressions $A,B,C$ can themselves be trees;
+therefore a rotation must carry an \emph{address} that identifies its local
+subtree. Reversing the arrow corresponds to $\alpha^{-1}$.
+
+\begin{center}
+\begin{tikzpicture}[>=Latex,thick,scale=.95,
+  every node/.style={font=\small\ttfamily,align=center}]
+\node (A) at (0,2.5) {(((01)2)3)};
+\node (B) at (3.4,2.5) {((0(12))3)};
+\node (C) at (-1.3,.2) {((01)(23))};
+\node (D) at (4.6,.2) {(0((12)3))};
+\node (E) at (1.6,-1.9) {(0(1(23)))};
+\draw[->,teal] (A) -- (B);
+\draw[->,teal] (A) -- (C);
+\draw[->,teal] (B) -- (D);
+\draw[->,teal] (D) -- (E);
+\draw[->,teal] (C) -- (E);
+\end{tikzpicture}
+\par\small\color{graynote}The two directed paths from the top-left tree to the bottom tree
+are the long and short sides of the pentagon.
+\end{center}
+
+There is a well-known combinatorial partial order on these trees: orienting
+associativity towards the right gives the Tamari order. We do not need to
+implement the entire lattice to check coherence, but its geometry tells us
+which local moves a proof certificate must record.
+
+\subsection{A finite-span coherence theorem}
+Every bracketed composite has a map to the common set of compatible atomic
+witness strings. More precisely, if $T$ is a binary bracketing, let $A_T$
+denote its concretely nested composite apex. Define
+\[
+ \phi_T:A_T\longrightarrow\mathcal W(S_1,\ldots,S_n)
+\]
+recursively by forgetting only the \emph{internal parentheses}. The label of an
+atomic witness can itself be a tuple: the recursion is driven by the
+\emph{tree shape}, not by guessing the meaning of a tuple in isolation.
+
+\begin{proposition}[Canonical, replayable reassociation in finite spans]
+\label{prop:finite-span-coherence}
+For any fixed composable chain $S_1,\ldots,S_n$ of finite spans and any two
+binary bracketings $T,U$ of that chain, the following hold.
+\begin{enumerate}[leftmargin=1.3em,itemsep=.25em]
+\item The flattening maps $\phi_T$ and $\phi_U$ are bijections.
+\item The map $C_{T,U}=\phi_U^{-1}\phi_T:A_T\to A_U$ is a
+leg-preserving bijection, hence an invertible 2-cell of spans.
+\item If $T=T_0\to T_1\to\cdots\to T_k=U$ is any sequence of local
+associator rotations and their inverses, the composite of the induced
+whiskered associators is exactly $C_{T,U}$.
+\item Given the atomic spans and the sequence of rotation addresses, the
+2-cell can be independently reconstructed and checked by finite computation.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+For a leaf $i$, its apex is $S_i$, so flattening is the identity on the
+single witness. Suppose $T=(T_L,T_R)$. By induction, its left and right
+subtrees flatten bijectively to compatible strings on their respective
+subchains. The fiber-product condition for their composite is precisely the
+single additional equality between the two adjacent boundary values. Hence
+the combined string satisfies all the equalities in
+\eqref{eq:witness-strings}; conversely any compatible string splits into
+unique left and right substrings and therefore uniquely determines an element
+of the nested fiber product. This proves (1).
+
+Both boundary legs of any nested composite are the left leg of its first
+atomic witness and the right leg of its last. Thus the map
+$\phi_U^{-1}\phi_T$ preserves both legs and, being a bijection, defines an
+invertible 2-cell. This proves (2).
+
+For the elementary rotation $((AB)C)\to(A(BC))$, the ordinary associator
+sends $((a,b),c)$ to $(a,(b,c))$ and therefore keeps the flattened string
+unchanged. Whiskering by any adjacent spans has the same property. Each
+local rotation is therefore $C_{T_i,T_{i+1}}$. Composing the maps telescopes:
+\[
+ (\phi_{T_k}^{-1}\phi_{T_{k-1}})\cdots
+ (\phi_{T_1}^{-1}\phi_{T_0})
+ =\phi_U^{-1}\phi_T.
+\]
+This proves (3). Finally, all sets are finite: a checker can evaluate each
+bracketed composite, test the legality of each local rotation, construct the
+bijection between concrete apex labels, and compare its composite with
+$\phi_U^{-1}\phi_T$. This is the algorithm asserted in (4).
+\end{proof}
+
+\note{The proposition is a theorem \emph{about this concrete finite-span
+model}, not a new proof of Mac Lane's coherence theorem in arbitrary monoidal
+categories, and not a proof that all higher categorical diagrams commute.
+It establishes exactly one family of uniquely determined structural 2-cells.}
+
+\subsection{Constructive normalization rather than existential coherence}
+The proposition proves that every two bracketings are related canonically.
+A program must also \emph{find} an actual sequence of local moves. Here the
+normal form is the fully right-associated tree
+\[
+R_n=(0(1(2(\cdots(n-2,n-1)\cdots)))).
+\]
+Whenever a subtree has a non-leaf left child, apply the positive rotation
+\eqref{eq:rotation} at that address. Repeating these rotations reaches $R_n$.
+This termination is not merely an experimental observation:
+\begin{lemma}[A decreasing normalization measure]
+Let $L(T)$ be the number of leaves of a binary tree $T$, and define
+$M(T)$ as the sum, over its internal vertices $v$, of the number of
+leaves in the left child of $v$. Under every positive rotation
+$((AB)C)\to(A(BC))$, the integer $M$ strictly decreases.
+\end{lemma}
+\begin{proof}
+The rotating root and its left child contribute
+$(L(A)+L(B))+L(A)$ before the move, and $L(A)+L(B)$
+after it. All other vertices contribute identically, so the decrease
+is $L(A)\ge 1$. Consequently every sequence of positive rotations
+is finite. Its terminal trees have no internal left child, hence are
+precisely the fully right-associated tree $R_n$.
+\end{proof}
+To compare $T$ and $U$, normalize $T$ to $R_n$, then reverse the
+normalization of $U$. The measure is bounded by $n(n-1)$ for trees
+on $n$ leaves, so a quadratic cap suffices for this simple algorithm.
+
+One can present this as a tiny typed proof language:
+\[
+\begin{array}{rcl}
+\mathrm{Shape}&::=&i\mid(\mathrm{Shape},\mathrm{Shape}),\\
+\mathrm{Step}&::=&\mathrm{rotate}(\mathrm{address},\{\mathrm{left},\mathrm{right}\}),\\
+\mathrm{Proof}&::=&(T;\mathrm{Step}_1,\ldots,\mathrm{Step}_k;U).
+\end{array}
+\]
+A step is rejected unless its address exists and contains precisely the
+appropriate nesting. Thus \emph{the path itself} is typed, not just its
+endpoints. It is particularly important that a 2-cell is not silently
+inferred from two paths having the same outer boundary.
+
+The interpreter constructs the concrete source and target spans, computes
+each local rebracketing as an apex bijection, and vertically composes them.
+A second computation derives the direct map $\phi_U^{-1}\phi_T$.
+Verification succeeds only if the routes, boundaries, witness images, and
+atomic-data fingerprint agree.
+
+\section{A five-span computation and its proof object}
+\label{sec:five-span}
+Take six two-element sets $X_0,\dots,X_5$ with elements
+$\{\mathrm{red},\mathrm{blue}\}$. Let every span
+$S_i:X_i\rightsquigarrow X_{i+1}$ have three distinct apex witnesses:
+two go from red to red and one goes from blue to blue. Each join preserves
+all pairs of compatible witnesses. The composite has
+\[
+|\mathcal W(S_1,\ldots,S_5)|=2^5+1=33
+\]
+distinct complete witness strings. A Boolean relation, which stores only that
+red relates to red and blue relates to blue, collapses the 33 witnesses to
+\emph{two} endpoint relationships. The loss is not a rounding error; it is
+structural. In this example even ordinary set-valued data already shows the
+difference between a relation and a witness-preserving span.
+
+Between five atomic spans there are $C_4=14$ parenthesizations. Take
+\[
+ T=((((01)2)3)4),\qquad
+ U=(0(1(2(34)))).
+\]
+A certificate generated by the v0.4 kernel records the two trees, three local
+rotations from $T$ to $U$, a table of 33 source-to-target witness pairs, and
+a digest of the complete atomic span data. Each pair may be deeply nested:
+that nesting is exactly the information being transported.
+
+\begin{lstlisting}[language=Python,caption={Generating and replaying a genuine finite-span certificate.}]
+from hypercat.higher.coherence import (
+    all_bracketings, right_comb,
+    certify_reassociation, ReassociationCertificate
+)
+from examples.hcds_v04.coherence_demo import example_spans
+
+chain = example_spans()
+source = all_bracketings(5)[-1]
+target = right_comb(5)
+proof = certify_reassociation(chain, source, target)
+assert len(proof.pairs) == 33
+assert proof.verify(chain)
+
+payload = proof.to_json()
+replayed = ReassociationCertificate.from_json(payload)
+assert replayed.verify(chain)
+\end{lstlisting}
+
+\subsection{The pentagon is a comparison of two proofs}
+For four spans $A,B,C,D$, there are two paths between the extreme
+associations. The long route contains three rotations:
+\[
+\begin{split}
+(((AB)C)D)&\xRightarrow{\alpha_{A,B,C}\star1_D}((A(BC))D)\\
+&\xRightarrow{\alpha_{A,BC,D}}(A((BC)D))\\
+&\xRightarrow{1_A\star\alpha_{B,C,D}}(A(B(CD))).
+\end{split}
+\]
+The short route contains two:
+\[
+(((AB)C)D)\xRightarrow{\alpha_{AB,C,D}}((AB)(CD))
+\xRightarrow{\alpha_{A,B,CD}}(A(B(CD))).
+\]
+The \emph{lists of steps are different}. Their interpreted 2-cells are the
+same because both transport exactly the same atomic witness string. This is
+what a successful pentagon check means. Our test does not throw away the two
+histories: it compares their endpoints, their maps, and their replayed types.
+
+\begin{lstlisting}[language=Python,caption={Two different pentagon routes and the same 2-cell.}]
+from hypercat.higher.coherence import (
+    Rotation, certify_route, same_coherence
+)
+from examples.hcds_v04.coherence_demo import example_spans
+
+A = example_spans()[:4]
+start = (((0, 1), 2), 3)
+long_route = certify_route(A, start, [
+    Rotation((0,), 'right'),
+    Rotation((), 'right'),
+    Rotation((1,), 'right'),
+])
+short_route = certify_route(A, start, [
+    Rotation((), 'right'),
+    Rotation((), 'right'),
+])
+assert long_route.steps != short_route.steps
+assert same_coherence(long_route, short_route, A)
+\end{lstlisting}
+
+\subsection{A subtle failure: a legitimate map can still be the wrong proof}
+Imagine two different atomic witness records $u,v$ with the \emph{same}
+endpoint values. Exchanging their images in the alleged associator may still
+give a valid boundary-preserving span map. Merely checking that the square
+commutes is therefore insufficient to certify that we constructed the
+\emph{canonical} associator. This is a genuine distinction between a generic
+2-cell and a structural 2-cell required by the bicategory's coherence data.
+
+The certificate checker detects such a forged permutation by recomputing the
+atomic witness-string bijection. The regression suite explicitly constructs
+a forged, leg-preserving map and checks that it is \emph{rejected} as a
+reassociation certificate.
+
+\section{Naturality, proof semantics, and data integrity}
+\subsection{Naturality: a square of 2-cells, not merely matching types}
+Let $a\Rightarrow a'$, $b\Rightarrow b'$, and $c\Rightarrow c'$ be
+maps of finite spans, denoted respectively by $\alpha,\beta,\gamma$.
+Naturality of the associator asserts that the two routes around the square
+\[
+\begin{tikzcd}[ampersand replacement=\&,column sep=large,row sep=large]
+((ab)c) \arrow[r,"\mathfrak a_{a,b,c}"]
+\arrow[d,"((\alpha*\beta)*\gamma)"']
+\& (a(bc)) \arrow[d,"\alpha*(\beta*\gamma)"] \\
+((a'b')c') \arrow[r,"\mathfrak a_{a',b',c'}"']
+\& (a'(b'c'))
+\end{tikzcd}
+\]
+agree as maps of apices. In our finite model, an atomic map simply replaces
+each witness by another compatible witness. Whether we first rebracket the
+tuple or first apply each atomic function, the resulting flattened tuple is
+\[
+(\alpha(s_a),\beta(s_b),\gamma(s_c)).
+\]
+Thus naturality holds by direct calculation, and a new HyperCat test uses
+\emph{nonidentity}, noninjective span maps to ensure the check is not vacuous.
+The function \code{check\_associator\_naturality} verifies this equality on
+concrete finite data.
+
+\subsection{What exactly does a certificate certify?}
+The package separates four layers that are often confused.
+\begin{enumerate}[leftmargin=1.3em,itemsep=.35em]
+\item \textbf{Syntax.} Two binary trees may be different even when they
+represent the same ordered sequence of operations.
+\item \textbf{Typing.} Every rotation has an address and a legal local
+pattern. An invalid move fails before any claim about equality is made.
+\item \textbf{Semantics.} Every legal rotation denotes a particular invertible
+2-cell, with a complete finite function between its concrete witnesses.
+\item \textbf{Replay.} A certificate is only accepted when the verifier
+reconstructs the calculation against the original finite spans and obtains
+the claimed map. No arbitrary name or diagram drawing counts as a proof.
+\end{enumerate}
+
+The JSON record carries a digest of the ordered finite span data, including
+source and target sets and all witnesses. This is useful for detecting use of
+a certificate with the \emph{wrong input}. It is not cryptographic authority
+or identity verification: the proof must still be replayed, and neither the
+SHA-256 digest nor the JSON file is a signature from a trusted mathematician.
+
+\note{A short JSON certificate is not necessarily a short proof. In this
+implementation the explicit witness map contains one pair for every
+compatible atomic record sequence. This can be exponentially many pairs even
+when the input spans are small. Certificate \emph{compression} is therefore a
+real research problem, not a cosmetic optimization.}
+
+\subsection{Cost of an explicit witness-level proof}
+If there are $J=|\mathcal W(S_1,\ldots,S_n)|$ complete compatible witness
+strings, the certificate necessarily records $J$ pairs of concrete witness
+labels. Flattening one nested tuple takes work proportional to the size of
+its parenthesization tree, about $O(n)$, and a proof with $r$ rotations may
+need roughly $O(rnJ)$ elementary visits in the simple unoptimized
+interpreter. These are illustrative implementation costs, not a tight
+complexity classification of every possible certificate representation.
+
+In particular, the data structure becomes costly precisely in cases where
+keeping \emph{all} witness multiplicities is valuable. This tension suggests
+several genuinely new engineering questions: can a proof be represented by a
+small straight-line program, by a factored join, or by a symbolic diagram
+whose independent checker expands it only when necessary? What does one give
+up when collapsing witness identities? There is no universal answer without
+specifying which downstream questions the system must support.
+
+\section{What the new engine does not yet solve}
+The word ``coherence'' has several different mathematical meanings. The
+v0.4 implementation handles a specific one: associativity coherence for
+finite spans under an explicit choice of pullback witnesses. It does
+\emph{not} presently produce a complete internal language for arbitrary
+bicategories, and it does not handle insertion or deletion of unit spans as
+steps in its proof-term grammar. The existing finite-span code separately
+constructs and tests left and right unitors and the triangle law.
+
+More subtly, this checker verifies equality of \emph{interpreted 2-cells}.
+It does not retain a higher 3-cell connecting two proof histories as a
+first-class mathematical witness. To do that, we would need a typed
+presentation of 3-cells with boundaries given by parallel 2-cells, and
+appropriate interchange and higher coherence. Such an extension is a plausible
+next step, but should not be announced as completed by a pentagon test.
+
+For machine learning, the relevant lesson is even more constrained.
+A pair of neural pipelines with small measured output error is not an
+associator in a mathematical bicategory until the objects, 1-cells, 2-cells
+and their equations have been defined. The current ML module reports an
+empirical error certificate; it does not acquire categorical naturality by
+being placed beside these exact algebraic checks.
+
+The deeper research direction remains exciting: a \emph{graded certificate
+architecture} in which a system states whether it has an exact equality of
+composites, a canonical invertible 2-cell, a specified higher homotopy, or
+only a finite-sample numerical observation. Keeping these four logically
+different claims apart is an enabling condition for serious applications.
+
+\section{A further laboratory: the certificate as a data structure}
+The code lives in the original HyperCat package as
+\code{hypercat.higher.coherence}; the standalone executable example is
+\code{examples/hcds\_v04/coherence\_demo.py}. It introduces neither a
+second control plane nor another category theory library.
+
+\begin{center}\small
+\begin{tabular}{p{.30\linewidth}p{.59\linewidth}}
+\toprule
+Method & Meaning and checked contract\\\midrule
+\code{all\_bracketings(n)} & Enumerate the $C_{n-1}$ ordered binary trees.\\
+\code{normalizing\_steps(T)} & Produce valid positive rotations toward the right comb.\\
+\code{canonical\_map(S,T,U)} & Build the unique witness-string-preserving isomorphism of the two composite spans.\\
+\code{certify\_route(S,T,steps)} & Compile a user-specified sequence of elementary associators or inverses into a proof.\\
+\code{certify\_reassociation} & Find a witness path through the right-comb normal form and certify it.\\
+\code{proof.verify(S)} & Replay each rotation and compare source, target, complete witness map, and input digest.\\
+\code{same\_coherence(P,Q,S)} & Accept only when both proofs independently replay and denote the same typed span map.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\textbf{Reproduction (repository root):}
+\begin{lstlisting}
+python -m pip install -e .
+python -m pytest -q
+python -m examples.hcds_v04.coherence_demo --output proof.json
+\end{lstlisting}
+This archived v0.4 source was tested with \textbf{58 passing tests}: the
+42-test reconciled baseline plus 16 additional checks of shapes, routes,
+serialization, witness multiplicity, explicit whiskered associators,
+nontrivial naturality, and adversarial tampering. This is evidence about the
+actual checked finite model, not a computer-assisted proof that every weak
+higher-category construction is sound.
+
+\section{Additional exercises: build the next layer}
+\begin{exercise}[The common witness-string set]
+Prove directly that the iterated fiber product for four finite spans is in
+bijection with the set $\mathcal W(S_1,S_2,S_3,S_4)$ in
+\eqref{eq:witness-strings}, independently of the selected binary tree.
+Show that the resulting bijections preserve the two external legs.
+\end{exercise}
+\begin{exercise}[How many bracketings?]
+Compute $C_3,C_4,C_5$ and explain why adding a single atomic span
+increases the number of distinct binary association trees nonlinearly.
+\end{exercise}
+\begin{exercise}[A counterfeit associator]
+Let $a$ be a span with two distinct witness labels $u,v$ having the same
+endpoints. Construct a nonidentity endomorphism of $a$ that still preserves
+both legs. Why may a verifier that checks only span boundaries incorrectly
+accept it as the canonical rebracketing of a larger composite?
+\end{exercise}
+\begin{exercise}[Pentagon as equality of two functions]
+For four spans $A,B,C,D$, write both composite maps from
+$(((AB)C)D)$ to $A(B(CD))$ on a representative label
+$(((a,b),c),d)$. Calculate the final nested label, keeping all atomic
+witnesses in order.
+\end{exercise}
+\begin{exercise}[Naturality]
+Write out the two composites of the associator-naturality square for
+$\alpha,\beta,\gamma$ as functions on an apex witness tuple and verify
+that both give $(\alpha(a),(\beta(b),\gamma(c)))$.
+\end{exercise}
+\begin{exercise}[What is still missing?]
+Two distinct normalizing sequences $p,q:T\Rightarrow U$ have the same
+semantic 2-cell in finite spans. Does the current kernel construct a
+3-cell $p\Rrightarrow q$? Specify the additional data a proof-relevant
+3-dimensional presentation would have to retain.
+\end{exercise}
+
+\noindent\textbf{Solutions and hints.}
+(1) Each nested pullback imposes the adjacent boundary equality where the
+two subchains meet; induction yields all three equalities, with inverse given
+by splitting a compatible four-tuple according to the tree. The outside legs
+are always $\ell_1(a)$ and $r_4(d)$. (2) The numbers are $5,14,42$; the
+Catalan recurrence $C_{k+1}=\sum_{i=0}^k C_iC_{k-i}$ counts all possible root
+splits. (3) Swapping $u$ and $v$ gives a leg-preserving automorphism of the
+apex, but it is not the identity on ordered atomic witness strings. Hence it
+is a valid span map but is not the required canonical reassociation. (4) Each
+route yields $(a,(b,(c,d)))$, so the resulting 2-cells agree pointwise.
+(5) Rebracketing and applying the three maps in either order gives precisely
+$(\alpha(a),(\beta(b),\gamma(c)))$. (6) No: equality of two interpreted
+2-cells is currently a decision by the checker. A 3-dimensional syntax would
+require explicit parallel 2-cell boundaries, 3-cell generators/constructors,
+and their composition and coherence laws.
+
+\section{Exercises with solutions}
+\begin{exercise}[Interchange is typed]
+Let $k=2,m=3$ and choose $a=1,a'=4,b=2,b'=5$. Calculate both sides of the interchange equation, including the boundary functor.
+\end{exercise}
+\begin{exercise}[How many witnesses?]
+A span $A\leftarrow S\to B$ has three different records sharing the same $B$-value $b$, and a span $B\leftarrow T\to C$ has four distinct records with left value $b$. All other rows are unrelated. How many witnesses lie over those rows in the composite?
+\end{exercise}
+\begin{exercise}[A groupoid data-loss calculation]
+Replace $G=\mathbb Z/2$ with $G=\mathbb Z/5$. Compute $\pi_0$ of the strict and homotopy pullbacks, and explain why the automorphism groups of iso-comma objects are trivial.
+\end{exercise}
+\begin{exercise}[A missing 3-cell]
+Explain why two traces $p,q:u\Rightarrow v$ in a free rewriting 2-category do not automatically determine a 3-cell $p\Rrightarrow q$, even if the rewriting system is confluent.
+\end{exercise}
+\begin{exercise}[The three-dimensional baseline]
+In $N[3]$, identify the unique 3-simplex whose consecutive edges are $0\to1$, $1\to2$, $2\to3$. List its four faces.
+\end{exercise}
+\bigskip
+\noindent\textbf{Solutions.} (1) $\alpha'\cdot\alpha$ has component $5$, $\beta'\cdot\beta$ has component $7$, and their horizontal composite has $7+3\cdot5=22$ at $F_6$. The other side sums $2+3\cdot1=5$ and $5+3\cdot4=17$, again $22$ at $F_6$. (2) There are $3\cdot4=12$ different pairs of records. (3) The strict pullback has one component; the homotopy pullback has five. Morphisms within the iso-comma groupoid come from pairs of arrows in terminal groupoids, hence both identities; they preserve exactly one $g$. (4) Confluence asserts that reduction branches can be joined, not that their \emph{formal derivations} are equated by a higher generator. An explicit 3-cell or higher presentation is needed. (5) The simplex is $(0,1,2,3)$, and its faces are $(1,2,3)$, $(0,2,3)$, $(0,1,3)$, and $(0,1,2)$.
+
+\section{Reproducible computation and limitations}
+From the root of the updated HyperCat checkout, run:
+\begin{lstlisting}
+python -m pip install -e . --no-deps
+python -m pytest -q
+python -m examples.hcds_v02.run_all
+\end{lstlisting}
+At the v0.4 checkout assembled from the archived code on 9 November 2026, the tests include the 42-test reconciled baseline (5 original, 16 educational, and 21 integration/regression checks), plus 16 additional coherence checks (58 passing). The runnable figures can be inspected separately. Passing these finite tests does not constitute a full proof of coherence for arbitrary bicategories.
+
+\subsection*{Limits, precisely stated}
+\begin{itemize}[leftmargin=1.3em]
+\item The 2-cell code implements the very special $B(\mathbb N,+)$ fragment of $\Cat$, not all natural transformations or an arbitrary strict 2-category.
+\item The span witness tags are unique by convention and must be hashable. The upgraded kernel verifies arbitrary bracketings of finite span chains and retains explicit witness maps; this remains a special case, not a general bicategory coherence theorem prover.
+\item A declared 3-cell is a generator in a chosen presentation, not a discovered proof of coherence.
+\item The tree example is untyped operadic syntax with a freshness side condition, not a full globular operad.
+\item The groupoid calculation treats terminal-to-$BG$ maps only, not general homotopy limits.
+\item The independent nerve example treats finite ordinal categories. HyperCat's new strict nerve handles small validated finite categories through dimension three, but neither decides whether an arbitrary simplicial object is a quasi-category.
+\item Compatibility was checked against the user-supplied source archive, not against later upstream GitHub commits; the live repository was not modified. The original 0.1 manuscript is preserved as PDF pages because its full editable LaTeX source was not present.
+\end{itemize}
+
+\section*{Selected reading}\addcontentsline{toc}{section}{Selected reading}
+\begin{enumerate}[leftmargin=1.3em,itemsep=.35em]
+\item T. Leinster, \emph{Higher Operads, Higher Categories}, Cambridge University Press, 2004.
+\item S. Lack, ``A 2-categories companion,'' in \emph{Towards Higher Categories}, Springer, 2010.
+\item E. Riehl and D. Verity, \emph{Elements of $\infty$-Category Theory}, Cambridge University Press, 2022.
+\item J. Lurie, \emph{Higher Topos Theory}, Princeton University Press, 2009.
+\item B. Fong and D. I. Spivak, \emph{An Invitation to Applied Category Theory}, Cambridge University Press, 2019.
+\item D. I. Spivak, \emph{Category Theory for the Sciences}, MIT Press, 2014.
+\item M. A. Mannucci, \emph{Higher Categories as Data Structures}, HoloMathics, working edition 0.1, October 2026.
+\item S. Mac Lane, \emph{Categories for the Working Mathematician}, 2nd edition, Springer, 1998.
+\item Mircus/HyperCat, public README and \code{ActionList (2).md}, checked November 2026: \url{https://github.com/Mircus/HyperCat}.
+\end{enumerate}
+\end{document}

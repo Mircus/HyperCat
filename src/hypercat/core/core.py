@@ -13,6 +13,8 @@ from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Set, Tuple, Optional, Callable, Union, Generic, TypeVar
 from dataclasses import dataclass
 import itertools
+import hashlib
+import json
 from collections import defaultdict
 
 T = TypeVar('T')
@@ -73,9 +75,12 @@ class Category:
         self.morphisms: Set[Morphism] = set()
         self.composition: Dict[Tuple[Morphism, Morphism], Morphism] = {}
         self.identities: Dict[Object, Morphism] = {}
+        self._revision = 0  # invalidates derived path/checker caches
     
     def add_object(self, obj: Object) -> 'Category':
         """Add an object and its identity morphism."""
+        if obj not in self.objects:
+            self._revision += 1
         self.objects.add(obj)
         if obj not in self.identities:
             id_morph = Morphism(f"id_{obj.name}", obj, obj)
@@ -85,6 +90,8 @@ class Category:
     
     def add_morphism(self, morph: Morphism) -> 'Category':
         """Add a morphism and ensure objects exist."""
+        if morph not in self.morphisms:
+            self._revision += 1
         self.morphisms.add(morph)
         self.add_object(morph.source)
         self.add_object(morph.target)
@@ -92,7 +99,7 @@ class Category:
     
     def compose(self, f: Morphism, g: Morphism) -> Optional[Morphism]:
         """Compose g ∘ f (g after f). Returns None if not composable."""
-        if f.target != g.source:
+        if f.target != g.source or f not in self.morphisms or g not in self.morphisms:
             return None
         
         # Check if composition is already defined
@@ -114,9 +121,66 @@ class Category:
             raise ValueError(f"Cannot compose {f} and {g}: target/source mismatch")
         if h.source != f.source or h.target != g.target:
             raise ValueError(f"Composition result {h} has wrong source/target")
-        self.composition[(g, f)] = h
+        if f not in self.morphisms or g not in self.morphisms:
+            raise ValueError("Both factors must belong to the category")
+        # Explicit tables may not override the identity axioms.
+        if (f == self.identities.get(f.source) and h != g) or (g == self.identities.get(g.target) and h != f):
+            raise ValueError("Cannot override an identity law")
+        existing = self.composition.get((g, f))
+        if existing is not None and existing != h:
+            raise ValueError("Conflicting composition: category multiplication must be functional")
+        if h not in self.morphisms:
+            self.add_morphism(h)
+        if existing is None:
+            self.composition[(g, f)] = h
+            self._revision += 1
         return self
     
+    def get_hom(self, source: Object, target: Object) -> Set[Morphism]:
+        """Return the explicitly recorded hom-set, including identities."""
+        return {m for m in self.morphisms if m.source == source and m.target == target}
+
+    def compose_path(self, path: List[Morphism]) -> Optional[Morphism]:
+        """Compose a nonempty ordered path; None means unspecified or ill-typed."""
+        return self._compose_path(path)
+
+    @staticmethod
+    def path_digest(path: List[Morphism]) -> str:
+        """Stable SHA-256 of an ordered, typed path (not Python's salted hash)."""
+        payload = [(m.source.name, m.name, m.target.name) for m in path]
+        return hashlib.sha256(json.dumps(payload, ensure_ascii=False,
+                                          separators=(",", ":")).encode("utf-8")).hexdigest()
+
+    def validate_axioms(self) -> bool:
+        """True only for a fully specified *finite* category with strict laws.
+
+        A missing composite fails rather than being assigned arbitrary semantics.
+        """
+        for a in self.objects:
+            if self.identities.get(a) not in self.morphisms:
+                return False
+        for f in self.morphisms:
+            if f.source not in self.objects or f.target not in self.objects:
+                return False
+            if self.compose(self.identities[f.source], f) != f:
+                return False
+            if self.compose(f, self.identities[f.target]) != f:
+                return False
+        for f in self.morphisms:
+            for g in self.morphisms:
+                if f.target != g.source:
+                    continue
+                h = self.compose(f, g)
+                if h is None or h not in self.morphisms or h.source != f.source or h.target != g.target:
+                    return False
+                for k in self.morphisms:
+                    if g.target != k.source:
+                        continue
+                    inner = self.compose(g, k)
+                    if inner is None or self.compose(h, k) != self.compose(f, inner):
+                        return False
+        return True
+
     def find_path(self, source: Object, target: Object) -> List[List[Morphism]]:
         """Find all morphism paths from source to target."""
         if source == target:

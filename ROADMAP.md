@@ -82,3 +82,11 @@ We welcome contributions, feedback, and philosophical conversations!
 *HyperCat is more than code. It's a new way of thinking — diagrammatic, rigorous, and alive.*
 
 — *The HyperCat Team*
+
+---
+
+## HCDS v0.4 — verified finite-span milestone (November 2026)
+
+The user-supplied archive now contains a **narrow, tested proof-producing** associator calculus for the bicategory of finite-set spans (`hypercat.higher.coherence`). It is a concrete milestone beyond the fixed four-span pentagon and supports typed proof replay and tamper-resistant *semantic checking* (not authentication). At archive state, 58 tests pass.
+
+**Still open:** unit moves in the proof language; generic bicategorical pasting; native 3-cells relating proof histories; compact symbolic certificates; a complete weak n-categorical checker; and research validation of any use in ML. The HCDS v0.4 book states exactly what was proved in this specific model.

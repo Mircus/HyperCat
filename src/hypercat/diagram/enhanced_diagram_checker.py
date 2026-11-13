@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from collections import defaultdict, deque
 from enum import Enum
 import itertools
+from .certificates import ExactPathCertificate, key_of
 
 # Import the base classes (assuming they're available)
 # from your existing library...
@@ -93,9 +94,7 @@ class Path:
     
     def compose_in_category(self, category: 'Category') -> Optional['Morphism']:
         """Compose the path into a single morphism using category's composition."""
-        if self._composed_morphism:
-            return self._composed_morphism
-        
+        # Never reuse a composite computed under an older category table.
         if not self.morphisms:
             return None
         
@@ -219,12 +218,15 @@ class CommutativityChecker:
     def check_paths_commute(self, path1: Path, path2: Path, 
                            use_cache: bool = True) -> bool:
         """Check if two paths commute (represent the same morphism)."""
+        if getattr(self, '_revision_seen', None) != getattr(self.category, '_revision', None):
+            self.commutativity_cache.clear()
+            self._revision_seen = getattr(self.category, '_revision', None)
         if use_cache:
-            cache_key = (path1, path2)
+            cache_key = (tuple(path1.morphisms), tuple(path2.morphisms))
             if cache_key in self.commutativity_cache:
                 return self.commutativity_cache[cache_key]
             # Also check reverse
-            reverse_key = (path2, path1)
+            reverse_key = (tuple(path2.morphisms), tuple(path1.morphisms))
             if reverse_key in self.commutativity_cache:
                 return self.commutativity_cache[reverse_key]
         
@@ -238,11 +240,31 @@ class CommutativityChecker:
             result = comp1 is not None and comp2 is not None and comp1 == comp2
         
         if use_cache:
-            self.commutativity_cache[(path1, path2)] = result
-            self.commutativity_cache[(path2, path1)] = result
+            self.commutativity_cache[(tuple(path1.morphisms), tuple(path2.morphisms))] = result
+            self.commutativity_cache[(tuple(path2.morphisms), tuple(path1.morphisms))] = result
         
         return result
     
+    def check(self, path1: Path, path2: Path):
+        """Return (ok, verifiable exact certificate) for recorded composition.
+
+        No certificate is emitted for an unspecified composite, an invalid path,
+        or a merely observed numerical equality. This is the strict-category case
+        of an identity 2-cell, not a proof of higher coherent equivalence.
+        """
+        if (not self.category.validate_axioms() or
+                path1.validate(self.category) != PathValidationResult.VALID or
+                path2.validate(self.category) != PathValidationResult.VALID or
+                not self.check_paths_commute(path1, path2)):
+            return False, None
+        composite = path1.compose_in_category(self.category)
+        cert = ExactPathCertificate(
+            category=self.category.name, revision=self.category._revision,
+            left=tuple(map(key_of, path1.morphisms)),
+            right=tuple(map(key_of, path2.morphisms)),
+            composite=key_of(composite))
+        return (True, cert) if cert.verify(self.category) else (False, None)
+
     def check_triangle_commutes(self, triangle: CommutativeTriangle) -> CommutativityProof:
         """Check if a triangle diagram commutes."""
         path1, path2 = triangle.get_paths()

@@ -141,3 +141,13 @@ tests/
 - **AC‑4** Natural Transformation: `Quantize∘Prune ⇒ Prune∘Quantize` certified within ε on a toy family.
 - **AC‑5** Deformation path γ between two models with metrics (loss, KL) and rollback guarantee demonstrated in Demo 00/01.
 - **AC‑6** Symmetry checks pass on at least one WeightFormer or GraphFormer wrapper.
+
+---
+
+## Reconciliation note — 9 November 2026 (local source archive, not a GitHub release)
+
+The companion book *Higher Categories as Data Structures* v0.3 is now bundled under `docs/higher_categories_as_data_structures/`; the code changes and local verification are summarized in `HCDS_RECONCILIATION_v03.md`.
+
+**Scoped implementation, not blanket completion of this roadmap:** a concrete bicategory of finite set spans; finite category-law checks; correctly typed 2-cell composition-table entries; exact path-equality certificate verification; a strict finite nerve to dimension 3 and a consistent lax 2-skeleton; clarification of ML ε-checks as empirical finite-sample evidence. A generic bicategory proof term language, full Duskin nerve, semantic naturality certificates for MetaTransformers, and the Hyper-Transformer demos remain future work.
+
+The local reconciliation suite passes 42 tests, but the user's GitHub branch has not been updated by this archive.
