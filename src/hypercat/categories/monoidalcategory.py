@@ -49,7 +49,5 @@ class SymmetricMonoidalCategory(BraidedMonoidalCategory):
     def __init__(self, name: str):
         super().__init__(name)
     
-    def is_symmetric(self) -> bool:
-        """Check if braiding is symmetric (β_{B,A} ∘ β_{A,B} = id)."""
-        # Simplified check
-        return True
+    def is_symmetric(self):
+        raise NotImplementedError('Legacy descriptor: symmetry not verified')

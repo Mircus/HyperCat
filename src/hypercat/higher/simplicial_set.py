@@ -17,6 +17,5 @@ class SimplicialSet:
         self.simplices[n].add(simplex)
         return self
     
-    def geometric_realization(self) -> 'TopologicalSpace':
-        """Compute geometric realization (simplified)."""
-        return TopologicalSpace(f"|{self.name}|")
+    def geometric_realization(self):
+        raise NotImplementedError('Geometric realization is not implemented')

@@ -14,10 +14,8 @@ class HomotopyType:
         self.paths[(a, b)] = path_type
         return self
     
-    def is_contractible(self) -> bool:
-        """Check if this is a contractible type (h-level 0)."""
-        return self.level == 0
+    def is_contractible(self):
+        raise NotImplementedError('An h-level label is not a proof of contractibility')
     
-    def is_proposition(self) -> bool:
-        """Check if this is a proposition (h-level 1)."""
-        return self.level <= 1
+    def is_proposition(self):
+        raise NotImplementedError('An h-level label is not a proof')

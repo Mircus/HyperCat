@@ -100,3 +100,45 @@ class TwoCategory(Category):
         left = self.compose_horizontal(lhs_alpha, lhs_beta)
         right = self.compose_vertical(bottom, top)
         return left is not None and right is not None and left == right
+
+    def validate_two_axioms(self) -> bool:
+        """Exact validation of a fully registered finite strict 2-category.
+
+        Identity 2-cells and their composites must be explicitly registered.
+        A partial presentation is not certified. No mutation during validation.
+        """
+        if not self.validate_axioms(): return False
+        cells=self.two_cells
+        ids={f:TwoCell(f"id2_{f.name}",f,f) for f in self.morphisms}
+        if not set(ids.values())<=cells: return False
+        if any(a.source not in self.morphisms or a.target not in self.morphisms or
+               (a.source.source,a.source.target)!=(a.target.source,a.target.target) for a in cells): return False
+        V,H=self.compose_vertical,self.compose_horizontal
+        hp=lambda a,b: a.source.target==b.source.source
+        vp=lambda a,b: a.target==b.source
+        for a in cells:
+            if V(ids[a.source],a)!=a or V(a,ids[a.target])!=a: return False
+            if H(ids[self.identities[a.source.source]],a)!=a or H(a,ids[self.identities[a.source.target]])!=a: return False
+            for b in cells:
+                if vp(a,b):
+                    x=V(a,b)
+                    if x not in cells or (x.source,x.target)!=(a.source,b.target): return False
+                if hp(a,b):
+                    x=H(a,b)
+                    if x not in cells or (x.source,x.target)!=(self.compose(a.source,b.source),self.compose(a.target,b.target)): return False
+        for a in cells:
+            for b in cells:
+                for c in cells:
+                    if vp(a,b) and vp(b,c) and V(V(a,b),c)!=V(a,V(b,c)): return False
+                    if hp(a,b) and hp(b,c) and H(H(a,b),c)!=H(a,H(b,c)): return False
+        for f in self.morphisms:
+            for g in self.morphisms:
+                if f.target==g.source and H(ids[f],ids[g])!=ids[self.compose(f,g)]: return False
+        for a in cells:
+            for ap in cells:
+                if not vp(a,ap): continue
+                for b in cells:
+                    if not hp(a,b): continue
+                    for bp in cells:
+                        if vp(b,bp) and hp(ap,bp) and not self.check_interchange(a,ap,b,bp): return False
+        return True

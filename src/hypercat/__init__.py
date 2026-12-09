@@ -32,12 +32,17 @@ __all__ = [
     # Core
     'Object', 'Morphism', 'Category', 'Functor', 'NaturalTransformation',
     # Categories
-    'StandardCategories', 'FunctorCategory', 'MonoidalCategory',
-    'BraidedMonoidalCategory', 'EnrichedCategory', 'Topos',
+    'StandardCategories',  
+      
     # Higher
-    'TwoCategory', 'TwoCell', 'InfinityCategory', 'HomotopyType', 'SimplicialSet',
+    'TwoCategory', 'TwoCell',   
     # Diagram
     'CommutativityChecker',
     # Algebraic
-    'Operad'
-]
+    ]
+
+# Verified hyperdata interfaces; legacy direct imports remain available.
+from .hyperdata import (Cell, Hyperdata, ShapeArrow, ShapeCategory, globe_shapes,
+                        Operation, Tree, FreeOperad, FiniteOperad, OperadicTreeSet)
+__all__ += ['Cell','Hyperdata','ShapeArrow','ShapeCategory','globe_shapes',
+            'Operation','Tree','FreeOperad','FiniteOperad','OperadicTreeSet']

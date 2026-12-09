@@ -19,15 +19,8 @@ class InfinityCategory:
         self.objects.add(obj); return self
 
     # Compatibility shim: keep a simple morphism-bucket interface
-    def add_n_morphism(self, dim: int, morph: Any) -> 'InfinityCategory':
-        assert 1 <= dim <= self.n, "dimension exceeds truncation"
-        # In a real bridge, we'd map 'morph' to a generator id in _ncat.
-        return self
+    def add_n_morphism(self,dim,morph):
+        raise NotImplementedError('Legacy shim cannot store higher morphisms; use hyperdata')
 
     def nerve(self):
-        # Export a trivial (n-truncated) structure; advanced users should use higher/finite/nsset.py
-        from hypercat.higher.finite.nsset import FiniteTruncatedSSet
-        S = FiniteTruncatedSSet(n=min(self.n,2))
-        for o in self.objects:
-            S.add_simplex(0, o)
-        return S
+        raise NotImplementedError('Legacy shim does not implement a nerve')

@@ -7,9 +7,8 @@ from .topos import Topos
 
 __all__ = [
     'StandardCategories',
-    'FunctorCategory', 
-    'MonoidalCategory',
-    'BraidedMonoidalCategory',
-    'EnrichedCategory',
-    'Topos'
-]
+     
+    
+    
+    
+    ]

@@ -4,12 +4,44 @@
 
 # 🐾 HyperCat
 
-> *A sleek and expressive Python library for modeling categories, functors, natural transformations, and higher categorical structures.*
+> **A Python library for representing, manipulating and verifying hyperdata.**
 
 [![Python Version](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ---
+
+## 🧭 HyperCat: higher categories as computational data structures
+
+**HyperCat is a library for hyperdata, not an encyclopedia of higher category theory.** Hyperdata is information with explicitly typed higher-dimensional relationships, branching composition, incidence, and checkable transformations. Different data geometries are valuable for different tasks: categorical paths for sequential histories, globular cells for higher comparisons, simplicial cells for multiway incidence, and operadic trees for many-to-one assembly and substitution.
+
+HyperCat provides application-independent primitives. Coherentia is a planned downstream research workhorse for decision, process and architectural coherence; its domain semantics, constraints and repair strategies belong outside HyperCat. We will develop additional mathematical structures when their computational value is demonstrated, not merely to broaden a list of mathematical names.
+
+### The v0.5 hyperdata foundation
+
+- `hypercat.hyperdata`: checked finite shape categories and finite presheaves, stable cell IDs, immutable JSON payloads, typed restrictions, queries, cofaces, restriction-closed extraction and validated JSON interchange.
+- Globular and truncated simplex shape categories; retain the earlier finite globular/simplicial tools and category nerves.
+- Colored nonsymmetric free operads on finite signatures and finite table operads with checked units and substitution laws; typed planar trees, grafting, subtree extraction, treewise operadic nerve decorations, explicit unit insertion, inner-edge contraction in finite table operads. These are the first operadic hyperdata primitives, not a full dendroidal or opetopic theory.
+- Directed typed histories and bounded rewriting, with replayable certificates and explicit valid/invalid/unknown/stale statuses.
+- Preserve the finite-span bicategory and proof-producing reassociation calculus; index the witness join without changing its ordered output.
+- Tighten finite functor, naturality, universal property and strict 2-category checks. Legacy placeholders remain available at their old explicit import paths for migration, but unsupported verification raises rather than fabricating success.
+
+```python
+from hypercat.hyperdata import FreeOperad, Operation, OperadicTreeSet
+
+p = FreeOperad(['input', 'component', 'assembly'], [
+    Operation('assemble', ('input', 'component'), 'assembly'),
+    Operation('build', ('input', 'input'), 'component'),
+])
+data = OperadicTreeSet(p)
+data.add('outer', p.corolla('assemble'))
+data.add('inner', p.corolla('build'))
+result = data.graft('assembled', 'outer', 1, 'inner')
+assert result.inputs == ('input', 'input', 'input')
+assert result.color == 'assembly'
+```
+
+See [the v0.5 scope and migration notes](docs/HYPERDATA_V05.md) for the stable/legacy boundary, limitations and test commands. The earlier HCDS v0.4 verified results and research materials remain part of the project. Its 58-test historical baseline is not a claim that all current or legacy modules are verified.
 
 ## 🌌 A new chapter: Higher Categories as Data Structures
 
@@ -34,7 +66,7 @@ The v0.4 achievement is concrete and deliberately bounded: a **proof-producing a
 
 ---
 
-## ✨ Features
+## ✨ Historical feature inventory (not a stable-API guarantee)
 
 - 📦 **Core Structures**: Objects, morphisms, categories with explicitly defined composition tables and finite law validation
 - 🔄 **Functors**: Map between categories while preserving structure
@@ -47,7 +79,7 @@ The v0.4 achievement is concrete and deliberately bounded: a **proof-producing a
 
 ---
 
-## 🧠 Philosophy
+## 🧠 Original research motivation
 
 **HyperCat** brings the mathematical elegance of category theory to Python, designed for:
 
@@ -239,7 +271,7 @@ hypercat/
 - **`NaturalTransformation`**: Morphisms between functors
 - **`TwoCategory`**: Registered 2-cells and checked composition boundaries (finite table, not a general 2-category solver)
 - **`MonoidalCategory`**: Categories with tensor products
-- **`Topos`**: Categories with all finite limits and power objects
+- **`Topos`**: legacy descriptor; not a verified topos implementation
 
 ## 🧭 Architecture and verification boundaries
 

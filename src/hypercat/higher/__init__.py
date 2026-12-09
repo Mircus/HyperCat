@@ -14,7 +14,6 @@ __all__ = [
     'certify_reassociation', 'certify_route', 'same_coherence',
     'TwoCategory',
     'TwoCell',
-    'InfinityCategory',
-    'HomotopyType',
-    'SimplicialSet'
-]
+    
+    
+    ]

@@ -21,12 +21,9 @@ class Topos(Category):
         self.truth_morphism = true_morph
         return self
     
-    def has_finite_limits(self) -> bool:
-        """Check if the topos has finite limits (simplified check)."""
-        return self.terminal_object is not None
+    def has_finite_limits(self):
+        raise NotImplementedError('Legacy descriptor: finite limits not verified')
     
-    def has_exponentials(self) -> bool:
-        """Check if the topos has exponentials (simplified check)."""
-        # In a real implementation, you'd check for exponential objects
-        return True  # Assume true for elementary toposes
+    def has_exponentials(self):
+        raise NotImplementedError('Legacy descriptor: exponentials not verified')
 

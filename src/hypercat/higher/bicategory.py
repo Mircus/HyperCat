@@ -52,8 +52,11 @@ def compose(first: Span, second: Span) -> Span:
     """Return second ∘ first, preserving every matching *pair* of witnesses."""
     if first.right != second.left:
         raise ValueError("Span boundaries do not match")
+    by_left = {}
+    for b in second.rows:
+        by_left.setdefault(b.left, []).append(b)
     rows = tuple(Witness((a.label, b.label), a.left, b.right)
-                 for a in first.rows for b in second.rows if a.right == b.left)
+                 for a in first.rows for b in by_left.get(a.right, ()))
     return Span(first.left, second.right, rows)
 
 

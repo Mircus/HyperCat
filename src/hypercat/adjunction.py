@@ -1,3 +1,7 @@
+from __future__ import annotations
+from typing import Optional
+from hypercat.core.core import Functor, NaturalTransformation
+
 class Adjunction:
     """Represents an adjunction F ⊣ G between categories."""
     
@@ -22,11 +26,8 @@ class Adjunction:
         self.counit = counit
         return self
     
-    def satisfies_triangle_identities(self) -> bool:
-        """Check if the triangle identities hold."""
-        # This is a simplified check - full implementation would require
-        # more sophisticated natural transformation composition
-        return self.unit is not None and self.counit is not None
+    def satisfies_triangle_identities(self):
+        raise NotImplementedError('Triangle identities are not implemented')
 
 
 # Functor Categories

@@ -204,26 +204,18 @@ class Category:
         
         return paths
     
-    def commutes(self, path1: List[Morphism], path2: List[Morphism]) -> bool:
-        """Check if two paths are equal (diagram commutes)."""
-        if not path1 or not path2:
-            return False
-        
-        if path1[0].source != path2[0].source or path1[-1].target != path2[-1].target:
-            return False
-        
-        # Compute compositions
-        comp1 = self._compose_path(path1)
-        comp2 = self._compose_path(path2)
-        
-        return comp1 == comp2
+    def commutes(self,path1,path2):
+        if not path1 or not path2 or not self.validate_axioms(): return False
+        if (path1[0].source,path1[-1].target)!=(path2[0].source,path2[-1].target): return False
+        a,b=self._compose_path(path1),self._compose_path(path2)
+        return a is not None and a==b
     
     def _compose_path(self, path: List[Morphism]) -> Optional[Morphism]:
         """Compose a path of morphisms."""
         if not path:
             return None
         if len(path) == 1:
-            return path[0]
+            return path[0] if path[0] in self.morphisms else None
         
         result = path[0]
         for morph in path[1:]:
@@ -232,33 +224,52 @@ class Category:
                 return None
         return result
     
-    def is_terminal(self, obj: Object) -> bool:
-        """Check if object is terminal (unique morphism from every object)."""
-        if obj not in self.objects:
-            return False
-        
-        for other_obj in self.objects:
-            if other_obj != obj:
-                # Count morphisms from other_obj to obj
-                morphs_to_obj = [m for m in self.morphisms 
-                               if m.source == other_obj and m.target == obj]
-                if len(morphs_to_obj) != 1:
-                    return False
-        return True
+    def is_terminal(self,obj):
+        return obj in self.objects and self.validate_axioms() and all(len(self.get_hom(x,obj))==1 for x in self.objects)
     
-    def is_initial(self, obj: Object) -> bool:
-        """Check if object is initial (unique morphism to every object)."""
-        if obj not in self.objects:
-            return False
-        
-        for other_obj in self.objects:
-            if other_obj != obj:
-                # Count morphisms from obj to other_obj
-                morphs_from_obj = [m for m in self.morphisms 
-                                 if m.source == obj and m.target == other_obj]
-                if len(morphs_from_obj) != 1:
-                    return False
-        return True
+    def is_initial(self,obj):
+        return obj in self.objects and self.validate_axioms() and all(len(self.get_hom(obj,x))==1 for x in self.objects)
+
+
+
+def _effective_arrow_map(source, target, objects, arrows):
+    """Infer only forced identity images; never invent an image of a nonidentity."""
+    result=dict(arrows)
+    for obj, ident in source.identities.items():
+        if obj in objects and objects[obj] in target.identities:
+            result.setdefault(ident,target.identities[objects[obj]])
+    return result
+
+
+def _check_finite_functor(source, target, objects, arrows):
+    if not source.validate_axioms() or not target.validate_axioms(): return False
+    if set(objects)!=source.objects or not set(objects.values())<=target.objects: return False
+    arrows=_effective_arrow_map(source,target,objects,arrows)
+    if set(arrows)!=source.morphisms or not set(arrows.values())<=target.morphisms: return False
+    for f,g in arrows.items():
+        if (g.source,g.target)!=(objects[f.source],objects[f.target]): return False
+    for obj,ident in source.identities.items():
+        if arrows[ident]!=target.identities[objects[obj]]: return False
+    for f in source.morphisms:
+        for g in source.morphisms:
+            if f.target==g.source and target.compose(arrows[f],arrows[g])!=arrows[source.compose(f,g)]: return False
+    return True
+
+
+def _all_cones(diagram, dual=False):
+    """Exhaustive finite enumeration. May be exponential in diagram size."""
+    if not diagram.is_functor(): return
+    objects=tuple(diagram.index.objects)
+    for apex in diagram.target.objects:
+        options=[diagram.target.get_hom(diagram.object_map[x],apex) if dual else diagram.target.get_hom(apex,diagram.object_map[x]) for x in objects]
+        for legs in itertools.product(*options):
+            cone=Cocone(apex,diagram) if dual else Cone(apex,diagram)
+            if dual:
+                cone.injections=dict(zip(objects,legs))
+                if cone.is_valid_cocone(): yield cone
+            else:
+                cone.projections=dict(zip(objects,legs))
+                if cone.is_valid_cone(): yield cone
 
 
 # Proper diagram implementation
@@ -310,33 +321,10 @@ class Diagram:
         return self.object_map.get(index_obj)
     
     def apply_to_morphism(self, index_morph: Morphism) -> Optional[Morphism]:
-        """Apply diagram to a morphism."""
-        return self.morphism_map.get(index_morph)
+        return _effective_arrow_map(self.index,self.target,self.object_map,self.morphism_map).get(index_morph)
     
     def is_functor(self) -> bool:
-        """Verify this is actually a functor."""
-        # Check object mapping is complete
-        for obj in self.index.objects:
-            if obj not in self.object_map:
-                return False
-        
-        # Check morphism mapping is complete and preserves composition
-        for morph in self.index.morphisms:
-            if morph not in self.morphism_map:
-                return False
-        
-        # Check composition preservation
-        for (g, f), h in self.index.composition.items():
-            F_f = self.morphism_map.get(f)
-            F_g = self.morphism_map.get(g) 
-            F_h = self.morphism_map.get(h)
-            
-            if F_f and F_g and F_h:
-                composed = self.target.compose(F_f, F_g)
-                if composed != F_h:
-                    return False
-        
-        return True
+        return _check_finite_functor(self.index, self.target, self.object_map, self.morphism_map)
 
 
 class Cone:
@@ -362,22 +350,12 @@ class Cone:
         return self
     
     def is_valid_cone(self) -> bool:
-        """Check if this is a valid cone (commutes with all diagram morphisms)."""
-        for index_morph in self.diagram.index.morphisms:
-            src_obj = index_morph.source
-            tgt_obj = index_morph.target
-            
-            proj_src = self.projections.get(src_obj)
-            proj_tgt = self.projections.get(tgt_obj)
-            diagram_morph = self.diagram.apply_to_morphism(index_morph)
-            
-            if proj_src and proj_tgt and diagram_morph:
-                # Check commutativity: proj_tgt = diagram_morph ∘ proj_src
-                composed = self.diagram.target.compose(proj_src, diagram_morph)
-                if composed != proj_tgt:
-                    return False
-        
-        return True
+        d=self.diagram
+        if not d.is_functor() or self.apex not in d.target.objects or set(self.projections)!=d.index.objects: return False
+        for x,p in self.projections.items():
+            if p not in d.target.morphisms or (p.source,p.target)!=(self.apex,d.object_map[x]): return False
+        arrows=_effective_arrow_map(d.index,d.target,d.object_map,d.morphism_map)
+        return all(d.target.compose(self.projections[f.source],arrows[f])==self.projections[f.target] for f in d.index.morphisms)
     
     def cone_morphism_to(self, other_cone: 'Cone') -> Optional[Morphism]:
         """Find morphism from this cone to another cone (if exists and unique)."""
@@ -414,12 +392,13 @@ class Limit:
         self.limit_object = limiting_cone.apex
     
     def is_limit(self) -> bool:
-        """Verify this is actually a limit (universal property)."""
-        if not self.cone.is_valid_cone():
-            return False
-        
-        # For every other cone, there should be a unique morphism to this cone
-        # This is a simplified check - full verification would require enumerating all cones
+        """Check existence and uniqueness of a mediator from every finite cone."""
+        if not self.cone.is_valid_cone(): return False
+        d=self.diagram
+        for other in _all_cones(d):
+            mediators=[m for m in d.target.get_hom(other.apex,self.cone.apex)
+                       if all(d.target.compose(m,self.cone.projections[x])==other.projections[x] for x in d.index.objects)]
+            if len(mediators)!=1: return False
         return True
     
     def universal_morphism_from(self, cone: Cone) -> Optional[Morphism]:
@@ -434,6 +413,16 @@ class Colimit:
         self.cocone = colimiting_cocone
         self.diagram = colimiting_cocone.diagram
         self.colimit_object = colimiting_cocone.nadir
+
+
+    def is_colimit(self) -> bool:
+        if not self.cocone.is_valid_cocone(): return False
+        d=self.diagram
+        for other in _all_cones(d,dual=True):
+            mediators=[m for m in d.target.get_hom(self.cocone.nadir,other.nadir)
+                       if all(d.target.compose(self.cocone.injections[x],m)==other.injections[x] for x in d.index.objects)]
+            if len(mediators)!=1: return False
+        return True
 
 
 class Cocone:
@@ -459,22 +448,12 @@ class Cocone:
         return self
     
     def is_valid_cocone(self) -> bool:
-        """Check if this is a valid cocone."""
-        for index_morph in self.diagram.index.morphisms:
-            src_obj = index_morph.source
-            tgt_obj = index_morph.target
-            
-            inj_src = self.injections.get(src_obj)
-            inj_tgt = self.injections.get(tgt_obj)
-            diagram_morph = self.diagram.apply_to_morphism(index_morph)
-            
-            if inj_src and inj_tgt and diagram_morph:
-                # Check commutativity: inj_tgt ∘ diagram_morph = inj_src
-                composed = self.diagram.target.compose(diagram_morph, inj_tgt)
-                if composed != inj_src:
-                    return False
-        
-        return True
+        d=self.diagram
+        if not d.is_functor() or self.nadir not in d.target.objects or set(self.injections)!=d.index.objects: return False
+        for x,p in self.injections.items():
+            if p not in d.target.morphisms or (p.source,p.target)!=(d.object_map[x],self.nadir): return False
+        arrows=_effective_arrow_map(d.index,d.target,d.object_map,d.morphism_map)
+        return all(d.target.compose(arrows[f],self.injections[f.target])==self.injections[f.source] for f in d.index.morphisms)
 
 
 # Standard index categories for common constructions
@@ -537,112 +516,47 @@ class CategoricalConstructions:
     """Constructions using proper categorical foundations."""
     
     @staticmethod
-    def find_products(category: Category) -> Dict[Tuple[Object, Object], Object]:
-        """Find all binary products in a category."""
-        products = {}
-        
-        for obj1 in category.objects:
-            for obj2 in category.objects:
-                # Look for product candidates
-                for candidate in category.objects:
-                    # Check if candidate has projections to obj1 and obj2
-                    proj1_candidates = [m for m in category.morphisms 
-                                      if m.source == candidate and m.target == obj1]
-                    proj2_candidates = [m for m in category.morphisms
-                                      if m.source == candidate and m.target == obj2]
-                    
-                    if proj1_candidates and proj2_candidates:
-                        # Check universal property (simplified)
-                        # In practice, you'd verify for all other candidates
-                        products[(obj1, obj2)] = candidate
-                        break
-        
-        return products
+    def find_products(category):
+        """Exact finite binary products, returning a selected apex for each pair."""
+        if not category.validate_axioms(): raise ValueError('Incomplete category')
+        out={}
+        for a in category.objects:
+            for b in category.objects:
+                index=StandardIndexCategories.discrete_two()
+                d=Diagram('product',index,category)
+                for x in index.objects: d.map_object(x,a if x.name=='1' else b)
+                for cone in _all_cones(d):
+                    if Limit(cone).is_limit(): out[(a,b)]=cone.apex; break
+        return out
     
     @staticmethod
-    def find_equalizers(category: Category, f: Morphism, g: Morphism) -> Optional[Object]:
-        """Find the equalizer of two parallel morphisms."""
-        if f.source != g.source or f.target != g.target:
-            return None
-        
-        # Look for equalizer candidates
-        for candidate in category.objects:
-            # Find morphisms from candidate to f.source
-            equalizer_morphs = [m for m in category.morphisms
-                              if m.source == candidate and m.target == f.source]
-            
-            for eq_morph in equalizer_morphs:
-                # Check if f ∘ eq_morph = g ∘ eq_morph
-                comp_f = category.compose(eq_morph, f)
-                comp_g = category.compose(eq_morph, g)
-                
-                if comp_f and comp_g and comp_f == comp_g:
-                    # This could be an equalizer - would need to check universal property
-                    return candidate
-        
+    def find_equalizers(category,f,g):
+        if (f.source,f.target)!=(g.source,g.target) or not category.validate_axioms(): return None
+        for e in category.morphisms:
+            if CategoricalConstructions.is_equalizer(category,e.source,e,f,g): return e.source
         return None
     
     @staticmethod
-    def find_pullback(category: Category, f: Morphism, g: Morphism) -> Optional[Object]:
-        """Find pullback of a cospan f: A → C ← B: g."""
-        if f.target != g.target:
-            return None
-        
-        # Create cospan diagram
-        idx = StandardIndexCategories.cospan()
-        diagram = Diagram("pullback_diagram", idx, category)
-        
-        # Map index objects to category objects
-        idx_objs = list(idx.objects)
-        diagram.map_object(idx_objs[0], f.source)  # A
-        diagram.map_object(idx_objs[1], f.target)  # C  
-        diagram.map_object(idx_objs[2], g.source)  # B
-        
-        # Map index morphisms to f and g
-        idx_morphs = [m for m in idx.morphisms if m.source != m.target]
-        diagram.map_morphism(idx_morphs[0], f)
-        diagram.map_morphism(idx_morphs[1], g)
-        
-        # Look for limiting cone (pullback)
-        # This is simplified - real implementation would construct and verify limit
-        for candidate in category.objects:
-            # Check if there are appropriate projections
-            proj_to_A = [m for m in category.morphisms 
-                        if m.source == candidate and m.target == f.source]
-            proj_to_B = [m for m in category.morphisms
-                        if m.source == candidate and m.target == g.source]
-            
-            if proj_to_A and proj_to_B:
-                # Check commutativity condition
-                for p1 in proj_to_A:
-                    for p2 in proj_to_B:
-                        comp1 = category.compose(p1, f)
-                        comp2 = category.compose(p2, g)
-                        if comp1 and comp2 and comp1 == comp2:
-                            return candidate
-        
+    def find_pullback(category,f,g):
+        if f.target!=g.target or not category.validate_axioms() or not {f,g}<=category.morphisms: return None
+        idx=StandardIndexCategories.cospan(); d=Diagram('pullback',idx,category)
+        # Derive roles from nonidentity arrow incidence, not set iteration order.
+        arrows=sorted((a for a in idx.morphisms if a.source!=a.target),key=lambda a:a.source.name)
+        if len(arrows)!=2 or arrows[0].target!=arrows[1].target: raise ValueError('Bad cospan shape')
+        d.map_object(arrows[0].source,f.source);d.map_object(arrows[1].source,g.source);d.map_object(arrows[0].target,f.target)
+        d.map_morphism(arrows[0],f);d.map_morphism(arrows[1],g)
+        for cone in _all_cones(d):
+            if Limit(cone).is_limit(): return cone.apex
         return None
     
     @staticmethod
-    def is_equalizer(category: Category, eq_obj: Object, eq_morph: Morphism, 
-                    f: Morphism, g: Morphism) -> bool:
-        """Check if eq_morph: eq_obj → domain(f) is the equalizer of f and g."""
-        if f.source != g.source or f.target != g.target:
-            return False
-        
-        if eq_morph.source != eq_obj or eq_morph.target != f.source:
-            return False
-        
-        # Check that f ∘ eq_morph = g ∘ eq_morph
-        comp_f = category.compose(eq_morph, f)
-        comp_g = category.compose(eq_morph, g)
-        
-        if not (comp_f and comp_g and comp_f == comp_g):
-            return False
-        
-        # Check universal property (simplified)
-        # For any other morphism h: X → domain(f) such that f∘h = g∘h,
-        # there should be unique morphism X → eq_obj making the diagram commute
+    def is_equalizer(category,eq_obj,eq_morph,f,g):
+        if not category.validate_axioms() or not {eq_morph,f,g}<=category.morphisms: return False
+        if (f.source,f.target)!=(g.source,g.target) or (eq_morph.source,eq_morph.target)!=(eq_obj,f.source): return False
+        if category.compose(eq_morph,f)!=category.compose(eq_morph,g): return False
+        for q in category.morphisms:
+            if q.target==f.source and category.compose(q,f)==category.compose(q,g):
+                if sum(category.compose(m,eq_morph)==q for m in category.get_hom(q.source,eq_obj))!=1: return False
         return True
 
 
@@ -681,29 +595,8 @@ class Functor:
         return self
     
     def is_functor(self) -> bool:
-        """Verify functor laws."""
-        # Check composition preservation
-        for (g, f), h in self.source.composition.items():
-            F_f = self.morphism_map.get(f)
-            F_g = self.morphism_map.get(g)
-            F_h = self.morphism_map.get(h)
-            
-            if F_f and F_g and F_h:
-                composed = self.target.compose(F_f, F_g)
-                if composed != F_h:
-                    return False
-        
-        # Check identity preservation
-        for obj, id_morph in self.source.identities.items():
-            F_obj = self.object_map.get(obj)
-            F_id = self.morphism_map.get(id_morph)
-            
-            if F_obj and F_id:
-                expected_id = self.target.identities.get(F_obj)
-                if F_id != expected_id:
-                    return False
-        
-        return True
+        """Verify a total finite functor; identities may be inferred from object maps."""
+        return _check_finite_functor(self.source, self.target, self.object_map, self.morphism_map)
 
 
 class NaturalTransformation:
@@ -734,25 +627,17 @@ class NaturalTransformation:
         return self
     
     def is_natural(self) -> bool:
-        """Check naturality condition."""
-        for morph in self.source_functor.source.morphisms:
-            if morph.source in self.components and morph.target in self.components:
-                # Get components
-                alpha_A = self.components[morph.source]
-                alpha_B = self.components[morph.target]
-                
-                # Get functor applications
-                F_f = self.source_functor.morphism_map.get(morph)
-                G_f = self.target_functor.morphism_map.get(morph)
-                
-                if F_f and G_f:
-                    # Check naturality square
-                    left = self.target_functor.target.compose(F_f, alpha_B)
-                    right = self.target_functor.target.compose(alpha_A, G_f)
-                    
-                    if left != right:
-                        return False
-        
+        F,G=self.source_functor,self.target_functor
+        if not F.is_functor() or not G.is_functor(): return False
+        if set(self.components)!=F.source.objects: return False
+        for x,a in self.components.items():
+            if a not in F.target.morphisms or (a.source,a.target)!=(F.object_map[x],G.object_map[x]): return False
+        fm=_effective_arrow_map(F.source,F.target,F.object_map,F.morphism_map)
+        gm=_effective_arrow_map(G.source,G.target,G.object_map,G.morphism_map)
+        for f in F.source.morphisms:
+            left=F.target.compose(fm[f],self.components[f.target])
+            right=F.target.compose(self.components[f.source],gm[f])
+            if left is None or left!=right: return False
         return True
 
 
