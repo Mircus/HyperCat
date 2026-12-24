@@ -1,0 +1,373 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1.06in,headheight=16pt]{geometry}
+\usepackage{amsmath,amssymb,tikz,fancyhdr,booktabs}
+\definecolor{ink}{HTML}{182840}\definecolor{sea}{HTML}{087783}
+\definecolor{pale}{HTML}{EAF5F5}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{ink}HIGHER CATEGORIES AS DATA STRUCTURES}
+\fancyhead[R]{\small\sffamily\color{sea}SECOND EDITION \quad DRAFT}
+\fancyfoot[L]{\small\sffamily Mirco A. Mannucci \quad / \quad HoloMathics, LLC}
+\fancyfoot[R]{\small\sffamily Hyperdata \quad\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\newcommand{\heading}[2]{{\color{sea}\sffamily\bfseries #1\par}{\huge\sffamily\bfseries #2\par}\vspace{3pt}}
+\newcommand{\subh}[1]{\par{\large\bfseries\sffamily\color{sea}#1\par}\nopagebreak}
+\newcommand{\note}[1]{\par\begingroup\setlength{\fboxsep}{9pt}\colorbox{pale}{\parbox{\dimexpr\linewidth-18pt\relax}{#1}}\par\endgroup}
+\newcommand{\Nat}{\operatorname{Nat}}
+\newcommand{\C}{\mathcal C}
+\begin{document}\color{ink}
+\heading{01 \quad FROM GRAPHS TO HYPERDATA}{What did the reviewers compare?}
+A film editor delivers three cuts of the same scene. All three begin with
+the same entrance and end with the same departing train. A sound editor
+compares the first cut with the second. A cinematographer examines the
+same pair. A third reviewer compares the timing of the second and third
+cuts. The producer asks a modest question.
+
+\note{\textbf{Which reviews compare the first cut with the third?} The archive may contain a chain of reviews without containing a single review of the requested pair.}
+\begin{center}
+\begin{tikzpicture}[>=stealth,thick]
+\node (A) at (0,0) {$A$};\node (B) at (5,0) {$B$};
+\draw[->] (A) .. controls (1,2) and (4,2) .. node[above]{$f$} (B);
+\draw[->] (A)--node[pos=.25,above]{$g$}(B);
+\draw[->] (A) .. controls (1,-2) and (4,-2) .. node[below]{$h$} (B);
+\draw[->,sea] (2,1.4)--node[left]{$\alpha$}(2,.08);
+\draw[->,sea] (3,1.4)--node[right]{$\beta$}(3,.08);
+\draw[->,sea] (2.5,-.08)--node[right]{$\gamma$}(2.5,-1.46);
+\node[align=left,anchor=west,text width=5.6cm] at (6,0) {
+$\alpha:f\Rightarrow g$\quad audio review\\[6pt]
+$\beta:f\Rightarrow g$\quad picture review\\[6pt]
+$\gamma:g\Rightarrow h$\quad timing review};
+\end{tikzpicture}
+
+{\small Each vertical arrow names a distinct review record with an ordered pair of cuts.}
+\end{center}
+The endpoints $A,B$ are fixed scene boundaries. The three horizontal arrows
+are edits viewed as processes between those boundaries. The vertical arrows
+record comparisons of processes. A direction records which cut served as
+the reference. It conveys neither approval nor invertibility.
+
+\subh{What would a graph lose?}
+Keep only the two endpoints and three horizontal arrows. Deleting all the
+reviews leaves exactly the same graph. Consequently no function of that
+graph alone can count the reviews. This is a statement about the chosen
+projection. An ordinary graph database can store reviews as vertices and
+use typed edges to identify each reference and candidate cut.
+
+The interesting question is which rules the representation enforces. Can a
+review compare cuts with different endpoints? Can two independent reviews
+of the same pair coexist? What does a query have to preserve? We shall
+answer all three questions with one small category of shapes.
+\newpage
+\heading{02 \quad THE MODEL}{A table of cells and their faces}
+Let $\C$ be a finite category. A finite hyperdata instance in this chapter is
+a presheaf $X:\C^{\mathrm{op}}\to\mathbf{FinSet}$. For every shape $c$ we have
+a finite set $X(c)$ of cells. For every arrow $a:d\to c$ we have a function
+$X(a):X(c)\to X(d)$. The direction reverses because a choice of face in a
+shape tells us how to extract a smaller piece of a realization.
+\[
+ X(1_c)=1_{X(c)},\qquad X(a\circ b)=X(b)\circ X(a)
+ \quad (b:e\to d,\ a:d\to c).
+\]
+The shape category of our archive has objects $0,1,2$ and two generating
+arrows $\sigma_i,\tau_i:i-1\to i$ for $i=1,2$. Write $s_i=X(\sigma_i)$
+and $t_i=X(\tau_i)$. The two globular relations impose
+\[
+ s_1s_2=s_1t_2,\qquad t_1s_2=t_1t_2.
+\]
+Thus the two cuts named in any review must have the same beginning and
+the same end. Nothing in these equations forces two reviews to agree.
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+Shape & Cell & Source & Target\\\midrule
+0 & $A,B$ & --- & ---\\
+1 & $f,g,h$ (each) & $A$ & $B$\\
+2 & $\alpha$ (audio) & $f$ & $g$\\
+2 & $\beta$ (picture) & $f$ & $g$\\
+2 & $\gamma$ (timing) & $g$ & $h$\\\bottomrule
+\end{tabular}
+\end{center}
+\subh{What validation buys us}
+Suppose we replace the target of $h$ by a new endpoint $C$. The review
+$\gamma$ now demands $B=C$ through the second globular equation. If the IDs
+are distinct, validation fails. If we remove $\gamma$ first, the change of
+endpoint can be perfectly legal.
+
+HyperCat stores restrictions along the two composite arrows $0\to2$ as
+well as along the generators. The method \texttt{validate()} checks the
+composite entries against both factorizations. An instance under
+construction may still be missing entries.
+\note{\textbf{Boundary of the model.} This is a globular set. A rule composing
+$\alpha$ and $\gamma$, identity reviews, and the equations governing such
+operations would all require additional structure.}
+\newpage
+\heading{03 \quad GEOMETRIC QUERIES}{A pattern is itself data}
+Let $P$ describe the question. It has two endpoints, two parallel cuts
+$u,v$ and one review $w:u\Rightarrow v$. A match in $X$ assigns an image to
+every cell of $P$, preserving its shape and every face. Equivalently, a
+match is a natural transformation $m:P\Rightarrow X$.
+
+\begin{center}
+\begin{tikzpicture}[>=stealth,thick]
+\node (a) at (0,1.9) {$P(c)$};\node(b) at(3.7,1.9){$X(c)$};
+\node (e) at (0,0) {$P(d)$};\node(f) at(3.7,0){$X(d)$};
+\draw[->,sea](a)--node[above]{$m_c$}(b);
+\draw[->,sea](e)--node[below]{$m_d$}(f);
+\draw[->](a)--node[left]{$P(a)$}(e);
+\draw[->](b)--node[right]{$X(a)$}(f);
+\node[anchor=west,text width=6.2cm] at (5.4,1){For each $a:d\to c$ and $p\in P(c)$,\\[5pt]
+$X(a)(m_c(p))=m_d(P(a)(p))$.\\[5pt]
+Both routes must select the same cell.};
+\end{tikzpicture}
+\end{center}
+
+\subh{One review determines an entire match}
+If we choose $m(w)=\alpha$, the equations force $m(u)=f$, $m(v)=g$ and
+the images of both endpoints. The same holds for any chosen review. There
+are therefore exactly three matches in the archive. Two agree on every
+boundary cell. Merging them would erase the difference between the two
+reviewers' contributions.
+
+This calculation is an instance of the Yoneda lemma. The pattern is the
+representable $y2=\C(-,2)$. More generally, for any shape $c$,
+\[
+             \Nat(yc,X)\ \cong\ X(c).
+\]
+\textbf{Proof.} Send $m$ to $m_c(1_c)$. Given $x\in X(c)$, assign to each
+$a:d\to c$ the cell $X(a)(x)$. Functoriality proves naturality. Evaluating
+at the identity recovers $x$. In the other direction naturality along $a$
+forces $m_d(a)=X(a)(m_c(1_c))$. These constructions are inverse.
+\hfill$\square$
+
+\subh{Where the query becomes interesting}
+Take two copies of the review pattern and identify the target cut of the
+first with the source cut of the second, including its endpoints. A match
+now selects a composable pair of records. Our archive returns
+$(\alpha,\gamma)$ and $(\beta,\gamma)$. The two matches answer a question
+about chains. Neither supplies the missing direct comparison $f\Rightarrow h$.
+\newpage
+\heading{04 \quad THE LABORATORY}{Ask for a specific boundary}
+Let $i:D\hookrightarrow P$ include the boundary of the review pattern,
+omitting only $w$. A prescribed boundary $b:D\to X$ fixes an ordered pair
+of parallel cuts. Restriction along $i$ gives a function
+\[
+ i^*:\Nat(P,X)\longrightarrow\Nat(D,X),\qquad m\longmapsto m\circ i.
+\]
+The possible answers are precisely the elements of the fibre
+$(i^*)^{-1}(b)$. In the example, fixing the cuts forces the endpoints,
+so we may specify $b$ with two IDs.
+
+\subh{Run the example in the local preview}
+From the repository root run \texttt{python -m examples.hyperdata\_v06.comparisons}
+with \texttt{src} on the Python path. The helper \texttt{film()} constructs
+the two presheaves from the table on page 2 and the pattern on page 3.
+\begin{verbatim}
+from hypercat.hyperdata import match
+from examples.hyperdata_v06.comparisons import film
+
+P, X = film()
+pins = {"u": "f", "v": "g"}
+answers = match(P, X, fixed=pins)
+print(sorted(m["w"] for m in answers))
+# ['audio', 'picture']
+\end{verbatim}
+\begin{center}
+\begin{tabular}{cll}
+\toprule
+$(u,v)$ & Returned witness IDs & Interpretation\\\midrule
+$(f,g)$ & audio, picture & Two separate records\\
+$(g,h)$ & timing & A single record\\
+$(g,f)$ & none & Reverse direction absent\\
+$(f,h)$ & none & Only indirect evidence\\\bottomrule
+\end{tabular}
+\end{center}
+\subh{A limit on what can be inferred}
+A missing record has a precise meaning relative to the current archive.
+We could enlarge $X$ by a new review $\delta:f\Rightarrow h$ with endpoints
+$A,B$ without violating either globular law. Deciding whether a human
+actually reviewed that pair would require evidence outside the diagram.
+
+The prototype compares IDs through restrictions. It ignores payloads and
+allows distinct pattern cells to share an image. A query requiring two
+distinct reviewers needs an additional predicate and reliable reviewer
+identities. Two review IDs alone do not establish who wrote them.
+\newpage
+\heading{05 \quad ALGORITHMS AND EXERCISES}{How to check the search}
+For a finite pattern $P$ and archive $X$, a direct search can try every
+shape-preserving assignment. Before enforcing a single equation its search
+space has size
+\[
+                 N=\prod_{c\in\mathrm{Ob}(\C)} |X(c)|^{|P(c)|}.
+\]
+For the single-review query this gives $2^2\,3^2\,3=108$ assignments.
+Exactly three survive. The prototype visits pinned cells first and
+otherwise prefers cells with many specified faces. Assigning a cell
+immediately assigns every one of its faces. A conflict closes the branch.
+
+\subh{Why the enumeration is exact}
+\textbf{Soundness.} Every emitted assignment has been processed at every
+pattern cell. For every nonidentity arrow the corresponding face is set
+to its required value or checked against a previous choice. Identity
+equations hold automatically. Thus every emitted map is natural and
+satisfies the pins.
+
+\textbf{Completeness.} Fix a solution $m$. At each step choose the image
+prescribed by $m$. Every previously forced image agrees with it by
+naturality, so this branch survives. Its choices are unique in the fixed
+traversal order. The search terminates because there are finitely many
+cells and each domain is finite. The worst case remains exponential.
+
+\subh{Two exercises with solutions}
+\textbf{1. A repeated face.} Identify $u$ and $v$ in the single-review
+pattern. How many matches remain? Could a match still exist if the pattern
+instead kept them separate?
+
+\textit{Solution.} The quotient demands a review whose source equals its
+target. None exists here. The original pattern still has three matches.
+In another archive, a self-review could match both patterns because a
+natural transformation need not be injective.
+
+\textbf{2. A gluing calculation.} For a cut $k$, let $a_k$ count incoming
+reviews and $b_k$ outgoing reviews. Show that the two-review pattern has
+$\sum_k a_k b_k$ matches.
+
+\textit{Solution.} Fix the shared cut. Any incoming record can be paired
+with any outgoing record there. Their common faces agree by globularity.
+Each pair has a unique middle cut, so the counts add without overlap.
+Only $g$ contributes here, giving $2\cdot1=2$.
+\note{\textbf{Further reading.} S. Mac Lane, \textit{Categories for the Working
+Mathematician}, 2nd ed., Chapter III, Section 2. See also the HyperCat source
+modules \texttt{shapes.py} and \texttt{matching.py} and their finite tests.}
+\newpage
+\heading{06 \quad EXTENSIONS}{When can two requests share a cell?}
+A producer has asked two reviewers to identify the cut they used as a reference.
+Their forms contain two separate fields. The archive schema, however, has a
+single field for the reference cut. Can both forms describe one archive record?
+
+Let $D,P,X$ be finite presheaves on the same category. The request
+$i:D\to P$ identifies where the fields of the forms appear in the record
+pattern. The observations $b:D\to X$ specify their values. We seek the set
+\[
+ E(i,b)=\{m:P\to X\mid m i=b\}.
+\]
+On page 4, $i$ was an inclusion. We now allow it to identify two cells.
+There is a useful inexpensive test before any search begins.
+
+\subh{Proposition. Factor through the image}
+A necessary condition for a solution is that for each shape $c$ and each
+$p,q\in D(c)$,
+\[
+ i_c(p)=i_c(q)\quad\Longrightarrow\quad b_c(p)=b_c(q).
+\]
+When this holds, there is a unique map $\bar b:\operatorname{im}i\to X$
+induced by $b$, and $E(i,b)$ is exactly the set of extensions of $\bar b$
+along $\operatorname{im}i\hookrightarrow P$.
+
+\textbf{Proof.} If $m$ exists, apply $m_c$ to the left equality. Conversely,
+define $\bar b_c(i_c(p))=b_c(p)$. The condition makes this well defined
+and uniqueness follows because every image cell has a preimage. For
+$a:d\to c$, restricting $i_c(p)$ gives $i_d(D(a)p)$ by naturality.
+Its assigned value is $b_d(D(a)p)=X(a)b_c(p)$, as required.
+A map agrees with $\bar b$ on the image precisely when its composite
+with $i$ is $b$.\hfill$\square$
+
+\subh{Three outcomes worth separating}
+If the forms name different reference cuts, the proposed identification
+is impossible. If they agree, further evidence required by $P$ can still
+be absent. Finally, an ill-typed form fails to specify a map at all.
+HyperCat returns an empty iterator in the first two cases. It raises
+\texttt{ValueError} for malformed maps.
+\begin{verbatim}
+for m in extend(D, P, X, b, along=i):
+    assert all(m[i[p]] == b[p] for p in D.cells)
+\end{verbatim}
+\newpage
+\heading{07 \quad CUBICAL DATA}{Four edges and a missing square}
+One editor changes the title. Another changes the soundtrack. Each change
+can be applied before or after the other. Suppose the two routes have the
+same recorded endpoints. What additional information could a square carry?
+\begin{center}
+\begin{tikzpicture}[>=stealth,thick]
+\node(a)at(0,0){$00$};\node(b)at(4,0){$10$};
+\node(c)at(0,2){$01$};\node(d)at(4,2){$11$};
+\draw[->](a)--node[below]{title}(b);\draw[->](c)--node[above]{title}(d);
+\draw[->](a)--node[left]{audio}(c);\draw[->](b)--node[right]{audio}(d);
+\node[sea] at(2,1){\large $? $};
+\node[anchor=west,text width=5.6cm] at (6,1){A stored square might record a successful comparison of the two rendered films. The application defines what the comparison guarantees.};
+\end{tikzpicture}
+\end{center}
+In our ordered cube category a map $d\to e$ is a word of length $e$
+in constants $0,1$ and the $d$ input variables. Each variable occurs at
+most once and the variables used occur in order. Composition is substitution.
+The arrows include insertion of constants and deletion of coordinates.
+There are no permutations, diagonals or connections. Choosing the $k$
+variables, their positions and the remaining bits gives
+\[
+ |\C(d,e)|=\sum_{k=0}^{\min(d,e)}
+ {d\choose k}{e\choose k}2^{e-k}.
+\]
+\subh{The boundary already contains twelve 2-cells}
+Work through dimension two. Let $Q=y2$ and let $R$ be the subpresheaf
+generated by its four edges. The formula gives $4,8,13$ cells of $Q$ in
+dimensions $0,1,2$. Every word with a constant factors through an edge.
+The only remaining word is $(x_0,x_1)$. Thus $R$ contains $4,8,12$
+cells respectively. Its twelve 2-cells are degenerate.
+
+A map $Q\to R$ fixing the rim would have to send the identity to a cell
+with all four specified edges. Any candidate has a constant coordinate
+and fails on at least one edge. In $Q$ the identity works and is unique.
+\[
+ |E(R\hookrightarrow Q,1_R)|=0,\qquad
+ |E(R\hookrightarrow Q,R\hookrightarrow Q)|=1.
+\]
+\note{Counting all 2-cells gives the wrong answer. The question is how many
+have the prescribed boundary.}
+\newpage
+\heading{08 \quad HYPERDEN}{What changes when evidence arrives?}
+Return to the review archive. At revision 1 we have audio and timing.
+At revision 2 we also have picture. HyperDen stores a validated JSON
+snapshot and indexes its explicit face assignments in SQLite. One
+transaction writes both representations. To check persistence we close
+the database, reopen it and pose the same question to both revisions.
+
+\begin{verbatim}
+with HyperDen(path) as den:
+    for rev in (first, second):
+        x = den.load(rev)
+        maps = extend(boundary, pattern, x, b)
+        ids = sorted(m["w"] for m in maps)
+        assert ids == den.comparisons(rev, "f", "g")
+\end{verbatim}
+
+The first query returns \texttt{audio}. The second returns \texttt{audio} and
+\texttt{picture}. A revision number belongs to one database file. Each save
+copies the whole instance. This simple design trades space for independent
+retrieval of earlier states.
+
+\subh{A fair question for a graph}
+Represent a review as a vertex with two typed outgoing edges, one for
+the source cut and one for the target. With reverse adjacency indexes,
+a set intersection yields the answer. HyperDen performs a join on review
+IDs. The general extension algorithm checks the presheaf and searches for
+natural transformations. All three return the same sorted IDs in this run.
+
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+Reviews & Hits & Graph & HyperDen & General extension\\\midrule
+10 & 1 & 0.24 & 9.82 & 425.59\\
+100 & 10 & 0.51 & 17.49 & 2,916.03\\
+1,000 & 100 & 6.55 & 71.22 & 33,694.77\\\bottomrule
+\end{tabular}
+
+{\small Median microseconds over 11 queries per case on one machine.}
+\end{center}
+Construction, indexing and loading are excluded. Extension includes
+validation on each call. The graph lives in memory and SQLite reuses its
+cache. These figures describe a single selective lookup. They give no
+ranking for arbitrary patterns, update costs or storage requirements.
+
+\textbf{Experiment.} Run \texttt{python -m examples.hyperdata\_v06.benchmark}.
+Increase the hit fraction from one tenth to one half. Which costs change
+with the number of answers? Which costs track the entire archive?
+\end{document}
